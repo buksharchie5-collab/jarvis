@@ -292,6 +292,15 @@
     const r = await J.voice.testTts(`Good day, ${settings.user.address}. All systems are online and at your disposal.`);
     if (r.error) toast(r.error, 'error');
   };
+  const phoneTest = async (fn, okText) => {
+    $('#phone-result').className = 'muted';
+    $('#phone-result').textContent = 'Sending...';
+    const r = await fn();
+    $('#phone-result').className = r.error ? 'err-text' : 'ok-text';
+    $('#phone-result').textContent = r.error ? '✕ ' + r.error : '✓ ' + okText;
+  };
+  $('#phone-test-msg').onclick = () => phoneTest(J.phone.testMessage, 'Sent - check WhatsApp');
+  $('#phone-test-call').onclick = () => phoneTest(J.phone.testCall, 'Calling your phone now');
   window.Panels = window.Panels || {};
   window.Panels.voiceStatus = (d) => {
     const el = $('#voice-status');

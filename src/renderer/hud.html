@@ -180,6 +180,7 @@
       <div class="nav" id="settings-nav">
         <button class="active" data-sec="set-ai">AI</button>
         <button data-sec="set-voice">Voice</button>
+        <button data-sec="set-phone">Phone</button>
         <button data-sec="set-personality">Personality</button>
         <button data-sec="set-hotkeys">Hotkeys</button>
         <button data-sec="set-system">System</button>
@@ -285,6 +286,21 @@
           <div class="field"><label>Speaking rate</label><input type="range" min="0.7" max="1.4" step="0.05" data-path="voice.tts.rate" data-type="number" /></div>
           <div class="field"><label>Speak replies to typed messages</label><input type="checkbox" data-path="voice.speakInTextMode" data-type="bool" /></div>
           <div class="row" style="margin-top:12px"><button class="btn primary" id="tts-test">Test voice</button></div>
+        </div>
+
+        <!-- PHONE -->
+        <div class="section" id="set-phone">
+          <h3>Phone - WhatsApp and calls</h3>
+          <div class="card muted">JARVIS can WhatsApp you, ring you, and take commands you WhatsApp back. It only ever talks to <b>your</b> number below; messages from anyone else are ignored. Anything risky still asks you YES or NO first, and "stop" halts everything. Uses a Twilio account (free trial credit, then pennies per message).</div>
+          <div class="field"><label>Phone link on</label><input type="checkbox" data-path="phone.enabled" data-type="bool" /></div>
+          <div class="field"><label>Your mobile number</label><input type="text" data-path="phone.myNumber" placeholder="+447700900123" /></div>
+          <div class="field"><label>Twilio Account SID</label><input type="text" data-path="phone.accountSid" placeholder="AC..." /></div>
+          <div class="field"><label>Twilio Auth Token</label><div class="row"><input type="password" data-secret="twilioToken" /><button class="btn small" data-save-secret="twilioToken">Save</button><span class="muted" data-secret-status="twilioToken"></span></div></div>
+          <div class="field"><label>WhatsApp sender</label><input type="text" data-path="phone.whatsappFrom" placeholder="whatsapp:+14155238886" /></div>
+          <div class="field"><label>Twilio number for calls</label><input type="text" data-path="phone.callFrom" placeholder="+44... (optional, needed for calls)" /></div>
+          <div class="field"><label>WhatsApp me reminders and calendar events</label><input type="checkbox" data-path="phone.remindersToWhatsApp" data-type="bool" /></div>
+          <div class="field"><label>Also ring me for reminders</label><input type="checkbox" data-path="phone.callForReminders" data-type="bool" /></div>
+          <div class="row" style="margin-top:12px"><button class="btn primary" id="phone-test-msg">Send test WhatsApp</button><button class="btn" id="phone-test-call">Test call</button><span id="phone-result" class="muted"></span></div>
         </div>
 
         <!-- PERSONALITY -->

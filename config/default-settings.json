@@ -52,7 +52,7 @@
       "piperVoice": "en_GB-alan-medium",
       "kokoroVoice": "bm_fable",
       "elevenVoiceId": "JBFqnCBsd6RMkjVDRZzb",
-      "rate": 1.0
+      "rate": 1
     },
     "speakInTextMode": true
   },
@@ -75,5 +75,15 @@
     "failsafe": true,
     "controlOverlay": true,
     "confirmTimeoutSec": 45
+  },
+  "phone": {
+    "enabled": false,
+    "accountSid": "",
+    "myNumber": "",
+    "whatsappFrom": "whatsapp:+14155238886",
+    "callFrom": "",
+    "callVoice": "Polly.Brian-Neural",
+    "remindersToWhatsApp": true,
+    "callForReminders": false
   }
 }

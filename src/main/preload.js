@@ -63,6 +63,11 @@ contextBridge.exposeInMainWorld('jarvis', {
     maximize: () => invoke('win:maximize'),
   },
 
+  phone: {
+    testMessage: () => invoke('phone:test-message'),
+    testCall: () => invoke('phone:test-call'),
+  },
+
   calendar: {
     range: (from, to) => invoke('calendar:range', from, to),
     all: () => invoke('calendar:all'),

@@ -1,7 +1,7 @@
 {
   "name": "jarvis-assistant",
   "productName": "JARVIS",
-  "version": "1.0.14",
+  "version": "1.0.15",
   "description": "JARVIS - a voice-driven AI desktop assistant that can see and control your computer.",
   "main": "src/main/main.js",
   "author": {

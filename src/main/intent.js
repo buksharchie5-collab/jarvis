@@ -12,7 +12,7 @@ const ACTION = new RegExp([
   '\\b(switch to|go to|show me|bring up|focus|minimi[sz]e|maximi[sz]e)\\b',
   '\\b(screen|screenshot|window|windows|tab|tabs|desktop)\\b',
   '\\b(read|summari[sz]e|open) (this|the|that) (page|website|site|article|link)\\b', '\\bhttps?:|\\bwww\\.|\\.(com|co\\.uk|org|net|io)\\b',
-  '\\b(send|message|email|reply|text|dm)\\b',
+  '\\b(send|message|email|reply|text|dm)\\b', '\\b(call|ring|phone|whatsapp) me\\b', '\\bwhatsapp\\b',
   '\\b(spotify|steam|discord|chrome|roblox|notepad|youtube|game|song|music|playlist|album)\\b',
   '\\b(remember|forget|recall|what do you know about me)\\b',
   '\\b(battery|cpu|gpu|ram|vram|memory usage|temperature|temp|stats|disk space)\\b',

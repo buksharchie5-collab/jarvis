@@ -6,7 +6,7 @@ const ollama = require('./llm/ollama');
 const { paths } = require('./paths');
 
 function registerIpc(c) {
-  const { settings, store, activity, safety, sidecar, providers, tools, windows, assistant, stats, broadcast, applySystemSettings, updater } = c;
+  const { settings, store, activity, safety, sidecar, providers, tools, windows, assistant, stats, broadcast, applySystemSettings, updater, phone } = c;
   const handle = (ch, fn) => ipcMain.handle(ch, async (e, ...args) => {
     try { return await fn(e, ...args); } catch (err) { return { error: err.message }; }
   });
@@ -154,6 +154,9 @@ function registerIpc(c) {
   const cal = require('./services/calendar');
   handle('calendar:range', (_e, from, to) => cal.occurrences(store.allEvents(), Number(from), Number(to)));
   handle('calendar:all', () => store.allEvents());
+  const phoneTry = async (fn) => { try { return await fn(); } catch (err) { return { error: err.message }; } };
+  handle('phone:test-message', () => phoneTry(() => phone.message(`JARVIS here, ${settings.get('user.address') || 'sir'}. The phone link is working. Message me a command any time, e.g. "what's on my calendar".`)));
+  handle('phone:test-call', () => phoneTry(() => phone.call(`Good day, ${settings.get('user.address') || 'sir'}. This is JARVIS. The phone link is working.`)));
   handle('calendar:save', (_e, ev) => {
     const v = cal.validate(ev || {});
     const id = ev.id ? (store.updateEvent(Number(ev.id), v), Number(ev.id)) : store.addEvent({ ...v, createdBy: 'user' });

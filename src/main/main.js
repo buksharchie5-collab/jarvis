@@ -20,6 +20,7 @@ const { WindowManager } = require('./windows');
 const { AppIndex } = require('./services/appIndex');
 const { Stats } = require('./services/stats');
 const { Scheduler } = require('./services/scheduler');
+const { Phone } = require('./services/phone');
 const { ClipboardWatcher } = require('./services/clipboard');
 const { registerIpc } = require('./ipc');
 const { initUpdater } = require('./updater');
@@ -66,7 +67,16 @@ function boot() {
     onPushToTalk: () => core.assistant.pushToTalk(),
     onQuit: () => { windows.quitting = true; app.quit(); },
   }));
-  const broadcast = (channel, data) => windows.broadcast(channel, data);
+  const phone = (core.phone = new Phone({ settings, activity }));
+  // Replies to commands that came from WhatsApp go back to WhatsApp as well.
+  const relayToPhone = (channel, data) => {
+    if (core.assistant?.lastSource !== 'phone' || !data) return;
+    let text = null;
+    if (channel === 'transcript' && !data.partial && (data.role === 'assistant' || (data.role === 'system' && /stopped/i.test(data.text)))) text = data.text;
+    if (channel === 'confirm') text = `Confirm: ${data.title}${data.detail ? ' - ' + data.detail : ''}\nReply YES to allow it or NO to cancel.`;
+    if (text) phone.message(text).catch((err) => activity.log('phone', err.message, 'error'));
+  };
+  const broadcast = (channel, data) => { windows.broadcast(channel, data); relayToPhone(channel, data); };
 
   const makeContext = (signal, agentRef) => ({
     py: (method, params, opts = {}) => sidecar.request(method, params, { signal, ...opts }),
@@ -75,6 +85,7 @@ function boot() {
     speak: (text) => core.assistant.speak(text),
     notifyMemoryChanged: () => broadcast('memory-changed'),
     calendarChanged: () => broadcast('calendar'),
+    phone,
     safety, store, settings, appIndex, stats, scheduler, shell, tools, signal,
     agent: agentRef,
   });
@@ -84,6 +95,17 @@ function boot() {
   assistant.init();
 
   activity.on('entry', (e) => broadcast('activity', e));
+
+  // WhatsApp commands from your own number run exactly like spoken ones (same confirmations,
+  // "stop" halts everything); the reply goes back to WhatsApp via relayToPhone.
+  phone.on('command', (text) => assistant.handleUtterance(text, 'phone'));
+  phone.start();
+  const phoneAlert = (text) => {
+    const p = settings.get('phone') || {};
+    if (!p.enabled) return;
+    if (p.remindersToWhatsApp !== false) phone.message(text).catch((err) => activity.log('phone', err.message, 'error'));
+    if (p.callForReminders) phone.call(text).catch((err) => activity.log('phone', err.message, 'error'));
+  };
 
   // Blue ring around the screen whenever JARVIS takes control of mouse/keyboard/apps;
   // gone the moment the task ends or STOP is pressed.
@@ -97,6 +119,7 @@ function boot() {
     broadcast('toast', { level: 'info', text: `${r.kind === 'timer' ? 'Timer' : 'Reminder'}: ${r.text}` });
     activity.log('reminder', r.text, 'ok');
     assistant.speak(r.kind === 'timer' ? `${addr}, ${r.text}.` : `A reminder, ${addr}: ${r.text}.`);
+    phoneAlert(r.kind === 'timer' ? `Timer: ${r.text}` : `Reminder: ${r.text}`);
   });
 
   // Calendar: at the event time, say it and/or carry out its command.
@@ -108,6 +131,7 @@ function boot() {
     if (ev.late) { assistant.speak(`You missed a calendar event while I was closed, ${addr}: ${ev.title}.`); return; }
     const say = ev.say || (ev.action ? '' : `${addr}, it's time for ${ev.title}.`);
     if (say) { broadcast('transcript', { role: 'assistant', text: say }); assistant.speak(say); }
+    phoneAlert(say || `Calendar: ${ev.title}`);
     if (!ev.action) return;
     // Let the announcement finish and any task you're running end first (up to 5 minutes).
     await new Promise((r) => setTimeout(r, say ? Math.min(8000, 1200 + say.length * 65) : 0));
@@ -138,7 +162,7 @@ function boot() {
 
   const updater = (core.updater = initUpdater({ settings, broadcast, activity, isBusy: () => Boolean(core.assistant && core.assistant.busy) }));
 
-  registerIpc({ settings, store, activity, safety, sidecar, providers, tools, windows, assistant, stats, broadcast, applySystemSettings, updater });
+  registerIpc({ settings, store, activity, safety, sidecar, providers, tools, windows, assistant, stats, broadcast, applySystemSettings, updater, phone: core.phone });
   registerHotkeys();
 
   sidecar.start();
