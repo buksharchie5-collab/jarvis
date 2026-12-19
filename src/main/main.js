@@ -23,6 +23,7 @@ const { Scheduler } = require('./services/scheduler');
 const { Phone } = require('./services/phone');
 const { Telegram } = require('./services/telegram');
 const { PhoneReminders } = require('./services/phoneReminders');
+const { CloudLink } = require('./services/cloudLink');
 const { ClipboardWatcher } = require('./services/clipboard');
 const { registerIpc } = require('./ipc');
 const { initUpdater } = require('./updater');
@@ -145,6 +146,10 @@ function boot() {
   core.phoneReminders = new PhoneReminders({ store, settings, send: phoneAlert });
   core.phoneReminders.start();
 
+  // Cloud JARVIS (JARVIS Lite): answers Telegram while this PC is off.
+  core.cloudLink = new CloudLink({ settings, store, activity, telegram, phoneReminders: core.phoneReminders });
+  core.cloudLink.start();
+
   // Calendar: at the event time, say it and/or carry out its command.
   scheduler.on('calendar-changed', () => broadcast('calendar'));
   scheduler.on('calendar-event', async (ev) => {
@@ -185,7 +190,7 @@ function boot() {
 
   const updater = (core.updater = initUpdater({ settings, broadcast, activity, isBusy: () => Boolean(core.assistant && core.assistant.busy) }));
 
-  registerIpc({ settings, store, activity, safety, sidecar, providers, tools, windows, assistant, stats, broadcast, applySystemSettings, updater, phone: core.phone, telegram: core.telegram });
+  registerIpc({ settings, store, activity, safety, sidecar, providers, tools, windows, assistant, stats, broadcast, applySystemSettings, updater, phone: core.phone, telegram: core.telegram, cloudLink: core.cloudLink });
   registerHotkeys();
 
   sidecar.start();
@@ -393,7 +398,16 @@ app.on('window-all-closed', (e) => {
   e.preventDefault?.();
 });
 
-app.on('before-quit', () => {
+let handedOver = false;
+app.on('before-quit', (e) => {
+  // Tell Cloud JARVIS to take over Telegram straight away (waits at most 3 seconds).
+  if (!handedOver && core.cloudLink?.active()) {
+    handedOver = true;
+    e.preventDefault();
+    core.telegram?.stop();
+    core.cloudLink.beat({ offline: true }).catch(() => {}).finally(() => app.quit());
+    return;
+  }
   if (core.windows) core.windows.quitting = true;
   try { core.safety?.killAll('Application quitting'); } catch { /* ignore */ }
   core.sidecar?.stop();
@@ -401,6 +415,9 @@ app.on('before-quit', () => {
   core.scheduler?.stop();
   core.clipboard?.stop();
 });
+
+// Windows is shutting down or signing out: hand Telegram to Cloud JARVIS.
+app.on('session-end', () => { if (core.cloudLink?.active()) { core.telegram?.stop(); core.cloudLink.beat({ offline: true }).catch(() => {}); } });
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();

@@ -307,6 +307,12 @@
           <div class="field"><label>Morning summary of today's events</label><input type="checkbox" data-path="telegram.morningSummary" data-type="bool" /></div>
           <div class="field"><label>I usually wake up at</label><input type="time" data-path="telegram.morningTime" /></div>
 
+          <h3 style="margin-top:22px">Cloud JARVIS (answers Telegram while this PC is off)</h3>
+          <div class="card muted">A small free JARVIS on your own Cloudflare account. While the PC is off it answers your messages, sets reminders and sends calendar heads-ups. It can't control the PC or switch it on. Set it up once with lite\deploy.ps1, then paste its address here.</div>
+          <div class="field"><label>Cloud JARVIS on</label><input type="checkbox" data-path="telegram.cloud.enabled" data-type="bool" /></div>
+          <div class="field"><label>Its address</label><input type="text" data-path="telegram.cloud.url" placeholder="https://jarvis-lite.yourname.workers.dev" /></div>
+          <div class="field"><label></label><div class="row"><button class="btn small" id="cloud-check">Check link</button><span class="muted" id="cloud-result"></span></div></div>
+
           <h3 style="margin-top:22px">Real calls and WhatsApp (optional, paid - Twilio)</h3>
           <div class="card muted">Only if you want JARVIS to actually ring your phone. Needs a Twilio account: about £1 a month for a number plus pennies per call or message.</div>
           <div class="field"><label>Twilio link on</label><input type="checkbox" data-path="phone.enabled" data-type="bool" /></div>

@@ -67,6 +67,7 @@ contextBridge.exposeInMainWorld('jarvis', {
     pair: () => invoke('telegram:pair'),
     unpair: () => invoke('telegram:unpair'),
     test: () => invoke('telegram:test'),
+    cloudCheck: () => invoke('telegram:cloud-check'),
   },
 
   phone: {

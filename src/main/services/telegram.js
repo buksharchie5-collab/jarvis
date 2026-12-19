@@ -112,11 +112,13 @@ class Telegram extends EventEmitter {
   async _loop() {
     let failures = 0;
     let skipBacklog = true; // never act on messages sent while JARVIS was closed
+    let hookCleared = false; // JARVIS Lite points the bot at itself while the PC is off: take it back
     while (this.running) {
       const enabled = this.cfg().enabled === true || this.pairCode;
       if (!this.token() || !enabled) { await sleep(5000); continue; }
       try {
         this.loopAbort = new AbortController();
+        if (!hookCleared) { await this._call('deleteWebhook', {}); hookCleared = true; }
         const updates = await this._call('getUpdates', { offset: this.offset, timeout: 25, allowed_updates: ['message'] }, { timeoutMs: 35000, signal: this.loopAbort.signal });
         failures = 0;
         for (const u of updates) {
@@ -127,6 +129,7 @@ class Telegram extends EventEmitter {
         skipBacklog = false;
       } catch (err) {
         if (!this.running) break;
+        if (/webhook/i.test(err.message)) { hookCleared = false; failures = 0; await sleep(1000); continue; }
         if (++failures === 3) this.activity.log('phone', `Can't reach Telegram: ${err.message}`, 'error');
         await sleep(Math.min(30000, 2000 * failures));
       }

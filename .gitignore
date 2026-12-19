@@ -16,3 +16,7 @@ python/venv-path.txt
 build/local-update.json
 scripts/diag-update.ps1
 python/.venv/
+
+lite/node_modules/
+lite/.wrangler/
+iphone-widget/

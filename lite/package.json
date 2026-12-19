@@ -1,0 +1,9 @@
+{
+  "name": "jarvis-lite",
+  "private": true,
+  "version": "1.0.0",
+  "description": "JARVIS Lite: answers your Telegram messages while the PC is off",
+  "type": "module",
+  "scripts": { "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}

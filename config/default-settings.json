@@ -97,6 +97,10 @@
     ],
     "morningSummary": true,
     "morningTime": "08:00",
-    "lastMorning": ""
+    "lastMorning": "",
+    "cloud": {
+      "enabled": false,
+      "url": ""
+    }
   }
 }

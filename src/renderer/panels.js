@@ -314,6 +314,12 @@
     const r = await J.telegram.test();
     tgShow(r.error ? '✕ ' + r.error : '✓ Sent a message and a voice note - check Telegram', r.error ? 'err-text' : 'ok-text');
   };
+  $('#cloud-check').onclick = async () => {
+    $('#cloud-result').className = 'muted'; $('#cloud-result').textContent = 'Checking...';
+    const r = await J.telegram.cloudCheck();
+    $('#cloud-result').className = r.error ? 'err-text' : 'ok-text';
+    $('#cloud-result').textContent = r.error ? '✕ ' + r.error : '✓ Linked. Cloud JARVIS takes over Telegram when this PC is off.';
+  };
   $('#tg-unpair').onclick = async () => { await J.telegram.unpair(); tgShow('Unpaired. Press Pair my phone to link again.'); };
   window.Panels = window.Panels || {};
   window.Panels.voiceStatus = (d) => {
