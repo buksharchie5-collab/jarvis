@@ -138,7 +138,8 @@ class Telegram extends EventEmitter {
     const text = String(msg.text || '').trim();
     const chatId = msg.chat.id;
     // Pairing: the first chat to send the current code becomes the only one JARVIS listens to.
-    if (this.pairCode && Date.now() < this.pairUntil && text === this.pairCode && msg.chat.type === 'private') {
+    const pairing = this.pairCode && Date.now() < this.pairUntil && msg.chat.type === 'private';
+    if (pairing && text.replace(/\D/g, '').includes(this.pairCode)) {
       this.pairCode = null;
       this.settings.update({ telegram: { ...this.cfg(), chatId, enabled: true } });
       this.activity.log('phone', 'Telegram paired with your phone', 'ok');
@@ -147,7 +148,13 @@ class Telegram extends EventEmitter {
       return;
     }
     if (String(chatId) !== String(this.cfg().chatId)) {
-      this.activity.log('phone', 'Ignored a Telegram message from someone else', 'warn');
+      if (pairing) {
+        // Only while you are pairing (a 10-minute window you opened) does the bot answer anyone.
+        this._call('sendMessage', { chat_id: chatId, text: 'To link me to JARVIS, send the 6-digit code shown in JARVIS > Settings > Phone (press "Pair my phone" if there is no code).' }).catch(() => {});
+        this.activity.log('phone', 'Pairing: a message arrived without the right code', 'warn');
+      } else {
+        this.activity.log('phone', 'Ignored a Telegram message from an unpaired chat (press "Pair my phone" in Settings > Phone)', 'warn');
+      }
       return;
     }
     if (!text || text === '/start') return;
