@@ -1,0 +1,17 @@
+{
+  "name": "jarvis-backend",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Hosted OpenAI-compatible proxy for JARVIS with per-user rate limiting.",
+  "main": "server.js",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --env-file=.env --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}

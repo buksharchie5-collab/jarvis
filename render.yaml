@@ -1,0 +1,37 @@
+# Render Blueprint for the JARVIS hosted backend.
+# Render > New > Blueprint > pick this repo. Fill in the "sync: false" secrets when prompted.
+services:
+  - type: web
+    name: jarvis-backend
+    runtime: node
+    plan: free
+    rootDir: backend
+    buildCommand: npm install --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "20"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: UPSTREAM
+        value: groq
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: ACCESS_CODE
+        sync: false
+      - key: RPM_PER_USER
+        value: "20"
+      - key: DAILY_REQUESTS_PER_USER
+        value: "300"
+      - key: GLOBAL_DAILY_CAP
+        value: "5000"
+      - key: REGISTRATIONS_PER_IP_PER_DAY
+        value: "3"
+      - key: MAX_TOKENS_CAP
+        value: "1024"

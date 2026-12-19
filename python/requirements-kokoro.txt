@@ -1,0 +1,3 @@
+# Optional: Kokoro offline TTS (higher quality, heavier - pulls in PyTorch, ~2 GB).
+kokoro>=0.9.4
+soundfile>=0.12

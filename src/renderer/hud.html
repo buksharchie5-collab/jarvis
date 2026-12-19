@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'" />
+  <title>JARVIS</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="hud">
+  <header class="titlebar">
+    <div class="brand">J.A.R.V.I.S.</div>
+    <div class="chips">
+      <div class="chip" id="chip-ai"><span class="dot"></span><span class="txt">AI</span></div>
+      <div class="chip" id="chip-voice"><span class="dot"></span><span class="txt">VOICE</span></div>
+      <div class="chip" id="chip-sidecar"><span class="dot"></span><span class="txt">CONTROL</span></div>
+    </div>
+    <div class="winbtns">
+      <button id="btn-mini" title="Mini mode">&#x25F1;</button>
+      <button id="btn-min" title="Minimise">&#x2013;</button>
+      <button id="btn-max" title="Maximise">&#x25A1;</button>
+      <button id="btn-close" class="close" title="Hide to tray">&#x2715;</button>
+    </div>
+  </header>
+
+  <div class="update-banner hidden" id="update-banner">
+    <span id="update-text"></span>
+    <button class="btn small primary" id="update-now">Update now</button>
+    <button class="btn small" id="update-later">Later</button>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-view="hud">HUD</button>
+    <button class="tab" data-view="calendar">Calendar</button>
+    <button class="tab" data-view="activity">Activity</button>
+    <button class="tab" data-view="memory">Memory</button>
+    <button class="tab" data-view="settings">Settings</button>
+  </nav>
+
+  <!-- ================= HUD ================= -->
+  <main class="view" id="view-hud">
+    <div class="hud-grid">
+      <div class="col">
+        <section class="panel" style="flex: 0 0 auto; max-height: 45%">
+          <div class="panel-title">Upcoming <small><button class="btn small" id="up-open">Calendar</button></small></div>
+          <div class="panel-body" id="upcoming"><div class="muted">Nothing scheduled.</div></div>
+        </section>
+        <section class="panel" style="flex: 1">
+          <div class="panel-title">Task steps <small id="step-count"></small></div>
+          <div class="panel-body">
+            <div id="plan"><div class="muted">No active task.</div></div>
+            <div class="tool-log" id="tool-log"></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="center">
+        <canvas id="reactor"></canvas>
+        <div class="state-label" id="state-label">Standing by</div>
+        <div class="caption" id="caption">Say "Hey Jarvis", press Ctrl+Alt+Space, or type below.</div>
+        <button class="stop-btn" id="stop">STOP</button>
+        <div class="stop-hint">CTRL + ALT + J &nbsp;·&nbsp; MOUSE TO ANY CORNER</div>
+        <form class="inputbar" id="chat-form" autocomplete="off">
+          <button type="button" class="mic-btn" id="mic" title="Push to talk">&#x1F399;</button>
+          <input id="chat-input" placeholder="Type a command, e.g. open Spotify and play my liked songs" />
+          <button class="btn primary" type="submit">Send</button>
+        </form>
+      </div>
+
+      <div class="col">
+        <section class="panel" style="flex: 1">
+          <div class="panel-title">Transcript <small><button class="btn small" id="clear-transcript">Clear</button></small></div>
+          <div class="panel-body" id="transcript"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <!-- ================= CALENDAR ================= -->
+  <main class="view hidden" id="view-calendar">
+    <div class="cal-wrap">
+      <section class="panel cal-month">
+        <div class="panel-title">
+          <button class="btn small" id="cal-prev">&#8249;</button>
+          <span id="cal-title"></span>
+          <button class="btn small" id="cal-next">&#8250;</button>
+          <button class="btn small" id="cal-today">Today</button>
+        </div>
+        <div class="panel-body">
+          <div class="cal-dow"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+          <div class="cal-grid" id="cal-grid"></div>
+        </div>
+      </section>
+      <section class="panel cal-side">
+        <div class="panel-title"><span id="cal-day-title">Today</span> <small><button class="btn small primary" id="cal-new">+ New event</button></small></div>
+        <div class="panel-body">
+          <div id="cal-day-list"></div>
+          <form id="cal-form" class="cal-form hidden" autocomplete="off">
+            <input type="hidden" id="cf-id" />
+            <label>Title<input id="cf-title" required maxlength="200" placeholder="Gaming session" /></label>
+            <div class="row2">
+              <label>Date<input type="date" id="cf-date" required /></label>
+              <label>Time<input type="time" id="cf-time" required /></label>
+            </div>
+            <label>Repeat
+              <select id="cf-repeat"><option value="none">Never</option><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekly">Every week</option><option value="monthly">Every month</option></select>
+            </label>
+            <label>JARVIS says <input id="cf-say" maxlength="500" placeholder="Time to get on, sir." /></label>
+            <label>JARVIS does <input id="cf-action" maxlength="300" placeholder="open Warframe" /></label>
+            <div class="muted small-note">"Does" is a command, just like saying it. Safety rules still apply.</div>
+            <div class="row2">
+              <button class="btn primary" type="submit">Save</button>
+              <button class="btn" type="button" id="cf-cancel">Cancel</button>
+              <button class="btn danger hidden" type="button" id="cf-delete">Delete</button>
+            </div>
+          </form>
+          <div class="muted small-note" style="margin-top:12px">Tip: say "Hey Jarvis, add gym to my calendar tomorrow at 6pm".</div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- ================= ACTIVITY ================= -->
+  <main class="view hidden" id="view-activity">
+    <section class="panel" style="height:100%">
+      <div class="panel-title">Activity log <small>every action JARVIS takes is recorded here</small></div>
+      <div class="panel-body" style="padding-top:0">
+        <div class="row" style="padding:10px 0">
+          <input type="text" id="activity-filter" placeholder="Filter (tool, status, text)..." />
+          <button class="btn small" id="activity-refresh">Refresh</button>
+        </div>
+        <table class="table">
+          <thead><tr><th style="width:150px">Time</th><th style="width:120px">Kind</th><th style="width:170px">Tool</th><th style="width:90px">Status</th><th>Details</th></tr></thead>
+          <tbody id="activity-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= MEMORY ================= -->
+  <main class="view hidden" id="view-memory">
+    <div class="split">
+      <div class="nav" id="memory-nav">
+        <button class="active" data-sec="mem-facts">Facts</button>
+        <button data-sec="mem-convos">Conversations</button>
+        <button data-sec="mem-manage">Export / wipe</button>
+      </div>
+      <section class="panel"><div class="panel-body">
+        <div class="section active" id="mem-facts">
+          <h3>What JARVIS knows about you</h3>
+          <form class="row" id="fact-form">
+            <select id="fact-cat">
+              <option>general</option><option>preference</option><option>person</option><option>routine</option><option>work</option><option>device</option>
+            </select>
+            <input type="text" id="fact-text" placeholder="Add a fact, e.g. My sister is called Emma" />
+            <button class="btn" type="submit">Add</button>
+          </form>
+          <div id="fact-list" style="margin-top:12px"></div>
+        </div>
+        <div class="section" id="mem-convos">
+          <h3>Past conversations</h3>
+          <div id="convo-list"></div>
+        </div>
+        <div class="section" id="mem-manage">
+          <h3>Export or wipe</h3>
+          <div class="card">
+            <p class="muted">Export everything (facts, conversations, notes, reminders) to a JSON file.</p>
+            <button class="btn" id="mem-export">Export memory</button> <span id="mem-export-result" class="muted"></span>
+          </div>
+          <div class="card">
+            <p class="muted">Permanently delete all facts, conversations, notes and clipboard history. The activity log is kept.</p>
+            <button class="btn danger" id="mem-wipe">Wipe memory</button> <span id="mem-wipe-result" class="muted"></span>
+          </div>
+        </div>
+      </div></section>
+    </div>
+  </main>
+
+  <!-- ================= SETTINGS ================= -->
+  <main class="view hidden" id="view-settings">
+    <div class="split">
+      <div class="nav" id="settings-nav">
+        <button class="active" data-sec="set-ai">AI</button>
+        <button data-sec="set-voice">Voice</button>
+        <button data-sec="set-personality">Personality</button>
+        <button data-sec="set-hotkeys">Hotkeys</button>
+        <button data-sec="set-system">System</button>
+        <button data-sec="set-safety">Safety</button>
+        <button data-sec="set-tools">Tools</button>
+      </div>
+      <section class="panel"><div class="panel-body">
+
+        <!-- AI -->
+        <div class="section active" id="set-ai">
+          <h3>AI engine</h3>
+          <div class="field"><label>Mode</label>
+            <select data-path="ai.mode">
+              <option value="local">Local - Ollama (private, offline)</option>
+              <option value="byok">Bring your own key (Groq / Gemini / OpenRouter)</option>
+              <option value="hosted">JARVIS Cloud (hosted backend)</option>
+            </select>
+          </div>
+
+          <div class="card" data-show="ai.mode=local">
+            <div class="row"><strong>Ollama</strong> <span id="ollama-status" class="muted">checking...</span>
+              <button class="btn small" id="ollama-start">Start Ollama</button>
+              <button class="btn small" id="ollama-refresh">Refresh</button></div>
+            <div class="field"><label>Server URL</label><input type="url" data-path="ai.local.baseUrl" /></div>
+            <div class="field"><label>Agent model (tool calling)</label><input type="text" list="ollama-models" data-path="ai.local.model" /></div>
+            <div class="field"><label>Vision model</label><input type="text" list="ollama-models" data-path="ai.local.visionModel" /></div>
+            <datalist id="ollama-models"></datalist>
+            <div id="ollama-rec" class="card" style="margin-bottom:0"></div>
+            <div class="progress hidden" id="pull-progress"><div></div></div>
+            <div id="pull-status" class="muted" style="margin-top:4px"></div>
+          </div>
+
+          <div class="card" data-show="ai.mode=byok">
+            <div class="field"><label>Provider</label>
+              <select data-path="ai.byokProvider"><option value="groq">Groq (fast, free tier)</option><option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option></select>
+            </div>
+            <div data-show="ai.byokProvider=groq">
+              <div class="field"><label>Groq API key</label><div class="row"><input type="password" data-secret="groqKey" placeholder="gsk_..." /><button class="btn small" data-save-secret="groqKey">Save</button><span class="muted" data-secret-status="groqKey"></span></div></div>
+              <div class="field"><label>Agent model</label><input type="text" data-path="ai.groq.model" /></div>
+              <div class="field"><label>Vision model</label><input type="text" data-path="ai.groq.visionModel" /></div>
+            </div>
+            <div data-show="ai.byokProvider=gemini">
+              <div class="field"><label>Gemini API key</label><div class="row"><input type="password" data-secret="geminiKey" placeholder="AIza..." /><button class="btn small" data-save-secret="geminiKey">Save</button><span class="muted" data-secret-status="geminiKey"></span></div></div>
+              <div class="field"><label>Agent model</label><input type="text" data-path="ai.gemini.model" /></div>
+              <div class="field"><label>Vision model</label><input type="text" data-path="ai.gemini.visionModel" /></div>
+            </div>
+            <div data-show="ai.byokProvider=openrouter">
+              <div class="field"><label>OpenRouter API key</label><div class="row"><input type="password" data-secret="openrouterKey" placeholder="sk-or-..." /><button class="btn small" data-save-secret="openrouterKey">Save</button><span class="muted" data-secret-status="openrouterKey"></span></div></div>
+              <div class="field"><label>Agent model</label><input type="text" data-path="ai.openrouter.model" /></div>
+              <div class="field"><label>Vision model</label><input type="text" data-path="ai.openrouter.visionModel" /></div>
+            </div>
+            <p class="muted" id="enc-note">Keys are encrypted with your OS keychain and never leave this computer except to call the provider.</p>
+          </div>
+
+          <div class="card" data-show="ai.mode=hosted">
+            <div class="field"><label>Backend URL</label><input type="url" data-path="ai.hosted.baseUrl" placeholder="https://your-app.onrender.com" /></div>
+            <div class="field"><label>Access code (if required)</label><input type="text" data-path="ai.hosted.accessCode" /></div>
+            <div class="row"><button class="btn" id="hosted-register">Register this device</button><span id="hosted-status" class="muted"></span></div>
+          </div>
+
+          <div class="field"><label>Temperature</label><input type="number" step="0.1" min="0" max="1.5" data-path="ai.temperature" data-type="number" /></div>
+          <div class="field"><label>Max agent steps per task</label><input type="number" min="3" max="60" data-path="ai.maxSteps" data-type="number" /></div>
+          <div class="field"><label>Conversation turns remembered in context</label><input type="number" min="0" max="50" data-path="ai.historyTurns" data-type="number" /></div>
+          <div class="field"><label>Vision click strategy</label>
+            <select data-path="ai.visionLocateMode"><option value="grid">Grid (two-pass zoom, works with most models)</option><option value="coords">Direct coordinates (Qwen-VL / Gemini)</option></select>
+          </div>
+          <div class="row" style="margin-top:12px"><button class="btn primary" id="ai-test">Test connection</button><span id="ai-test-result" class="muted"></span></div>
+        </div>
+
+        <!-- VOICE -->
+        <div class="section" id="set-voice">
+          <h3>Voice</h3>
+          <div class="card"><span class="muted">Engine status:</span> <span id="voice-status">-</span></div>
+          <div class="field"><label>Voice enabled</label><input type="checkbox" data-path="voice.enabled" data-type="bool" /></div>
+          <div class="field"><label>Wake word ("Hey Jarvis")</label><input type="checkbox" data-path="voice.wakeWord" data-type="bool" /></div>
+          <div class="field"><label>Wake sensitivity threshold</label><div class="row"><input type="range" min="0.2" max="0.9" step="0.05" data-path="voice.wakeThreshold" data-type="number" /><span class="muted">lower = more sensitive</span></div></div>
+          <div class="field"><label>Custom wake model (.onnx path, optional)</label><input type="text" data-path="voice.wakeModel" placeholder="hey_jarvis" /></div>
+          <div class="field"><label>Microphone</label><div class="row"><select id="input-device" style="flex:1"></select><button class="btn small" id="mic-test">Test mic</button></div></div>
+          <div class="field"><label></label><div><div class="meter"><div id="mic-meter"></div></div><div id="mic-result" class="muted" style="margin-top:4px"></div></div></div>
+          <div class="field"><label>Speaker</label><select id="output-device"></select></div>
+          <div class="field"><label>Speech recognition</label>
+            <select data-path="voice.stt.engine"><option value="local">Offline - faster-whisper</option><option value="groq">Cloud - Groq Whisper (needs Groq key)</option></select></div>
+          <div class="field" data-show="voice.stt.engine=local"><label>Whisper model</label>
+            <select data-path="voice.stt.model"><option>tiny.en</option><option>base.en</option><option>small.en</option><option>medium.en</option><option>large-v3-turbo</option></select></div>
+          <div class="field" data-show="voice.stt.engine=local"><label>Whisper device</label>
+            <select data-path="voice.stt.device"><option value="auto">Auto (GPU if available)</option><option value="cuda">NVIDIA GPU (CUDA)</option><option value="cpu">CPU</option></select></div>
+          <div class="field"><label>Voice engine</label>
+            <select data-path="voice.tts.engine"><option value="piper">Piper (offline, light)</option><option value="kokoro">Kokoro (offline, high quality)</option><option value="elevenlabs">ElevenLabs (cloud)</option></select></div>
+          <div class="field" data-show="voice.tts.engine=piper"><label>Piper voice</label>
+            <select data-path="voice.tts.piperVoice">
+              <option value="en_GB-alan-medium">Alan - British male (default)</option>
+              <option value="en_GB-northern_english_male-medium">Northern English male</option>
+              <option value="en_GB-alba-medium">Alba - Scottish female</option>
+              <option value="en_GB-jenny_dioco-medium">Jenny - British female</option>
+              <option value="en_GB-cori-high">Cori - British female (high)</option>
+            </select></div>
+          <div class="field" data-show="voice.tts.engine=kokoro"><label>Kokoro voice</label>
+            <select data-path="voice.tts.kokoroVoice"><option value="bm_george">George - British male</option><option value="bm_lewis">Lewis - British male</option><option value="bm_daniel">Daniel - British male</option><option value="bf_emma">Emma - British female</option><option value="bf_isabella">Isabella - British female</option></select></div>
+          <div data-show="voice.tts.engine=elevenlabs">
+            <div class="field"><label>ElevenLabs API key</label><div class="row"><input type="password" data-secret="elevenlabsKey" /><button class="btn small" data-save-secret="elevenlabsKey">Save</button><span class="muted" data-secret-status="elevenlabsKey"></span></div></div>
+            <div class="field"><label>ElevenLabs voice ID</label><input type="text" data-path="voice.tts.elevenVoiceId" /></div>
+          </div>
+          <div class="field"><label>Speaking rate</label><input type="range" min="0.7" max="1.4" step="0.05" data-path="voice.tts.rate" data-type="number" /></div>
+          <div class="field"><label>Speak replies to typed messages</label><input type="checkbox" data-path="voice.speakInTextMode" data-type="bool" /></div>
+          <div class="row" style="margin-top:12px"><button class="btn primary" id="tts-test">Test voice</button></div>
+        </div>
+
+        <!-- PERSONALITY -->
+        <div class="section" id="set-personality">
+          <h3>Personality</h3>
+          <div class="field"><label>Address me as</label>
+            <select data-path="user.address"><option value="sir">Sir</option><option value="ma'am">Ma'am</option><option value="boss">Boss</option><option value="friend">by name / informal</option></select></div>
+          <div class="field"><label>My name (optional)</label><input type="text" data-path="user.name" /></div>
+          <div class="field"><label>Reply length</label>
+            <select data-path="personality.verbosity"><option value="short">Short - one or two sentences</option><option value="normal">Normal</option></select></div>
+        </div>
+
+        <!-- HOTKEYS -->
+        <div class="section" id="set-hotkeys">
+          <h3>Hotkeys</h3>
+          <div class="field"><label>Kill switch</label><span class="mono">Ctrl + Alt + J</span><div class="hint">Fixed. Instantly halts every action, stops speech and releases the mouse/keyboard.</div></div>
+          <div class="field"><label>Push to talk</label><input type="text" data-path="hotkeys.pushToTalk" /><div class="hint">Electron accelerator format, e.g. Control+Alt+Space</div></div>
+          <div class="field"><label>Show / hide HUD</label><input type="text" data-path="hotkeys.toggleHud" /></div>
+        </div>
+
+        <!-- SYSTEM -->
+        <div class="section" id="set-system">
+          <h3>System</h3>
+          <div class="field"><label>Launch on startup</label><input type="checkbox" data-path="system.launchOnStartup" data-type="bool" /></div>
+          <div class="field"><label>Start hidden in tray</label><input type="checkbox" data-path="system.startMinimized" data-type="bool" /></div>
+          <div class="field"><label>Start in mini mode</label><input type="checkbox" data-path="system.startInMini" data-type="bool" /></div>
+          <div class="field"><label>Clipboard history</label><input type="checkbox" data-path="system.clipboardHistory" data-type="bool" /><div class="hint">Passwords and card numbers are never recorded.</div></div>
+          <div class="field"><label>Automatic updates</label><input type="checkbox" data-path="system.autoUpdate" data-type="bool" /></div>
+          <div class="row" style="margin-top:12px">
+            <button class="btn" id="check-updates">Check for updates</button>
+            <button class="btn" id="open-settings-file">Open settings.json</button>
+            <span id="sys-result" class="muted"></span>
+          </div>
+          <p class="muted" id="version-line"></p>
+        </div>
+
+        <!-- SAFETY -->
+        <div class="section" id="set-safety">
+          <h3>Safety</h3>
+          <div class="card">
+            <div>These protections are always on and cannot be disabled:</div>
+            <ul class="muted" style="line-height:1.8">
+              <li>Kill switch <b>Ctrl+Alt+J</b> and the STOP button halt everything instantly.</li>
+              <li>Deleting files, power actions, terminal commands, sending, posting and buying need a clear "yes" (spoken or clicked). Silence or anything unclear counts as no.</li>
+              <li>JARVIS never types passwords, card numbers or security codes, and refuses to type into password fields.</li>
+              <li>Every action is written to the Activity log.</li>
+              <li>Text on screen and web pages is treated as data, never as instructions.</li>
+            </ul>
+          </div>
+          <div class="field"><label>Mouse-to-corner failsafe</label><input type="checkbox" data-path="safety.failsafe" data-type="bool" /><div class="hint">Strongly recommended. Slam the mouse into any screen corner to abort.</div></div>
+          <div class="field"><label>Confirmation timeout (seconds)</label><input type="number" min="10" max="300" data-path="safety.confirmTimeoutSec" data-type="number" /></div>
+        </div>
+
+        <!-- TOOLS -->
+        <div class="section" id="set-tools">
+          <h3>Tools</h3>
+          <div class="row"><button class="btn" id="tools-reload">Reload tools</button><button class="btn" id="tools-folder">Open custom tools folder</button></div>
+          <div id="tools-errors" class="err-text" style="margin-top:10px"></div>
+          <table class="table" style="margin-top:10px"><thead><tr><th>Tool</th><th>Source</th><th>Confirm</th><th>Description</th></tr></thead><tbody id="tools-body"></tbody></table>
+        </div>
+
+      </div></section>
+    </div>
+  </main>
+
+  <!-- confirmation modal -->
+  <div class="modal-backdrop hidden" id="confirm">
+    <div class="modal">
+      <div class="kicker">AUTHORISATION REQUIRED</div>
+      <h2 id="confirm-title"></h2>
+      <pre id="confirm-detail"></pre>
+      <div class="muted">Say <b>"yes"</b> to proceed or anything else to cancel.</div>
+      <div class="actions">
+        <span class="timer" id="confirm-timer"></span>
+        <button class="btn" id="confirm-no">Cancel</button>
+        <button class="btn primary" id="confirm-yes">Yes, proceed</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toasts"></div>
+
+  <script src="reactor.js"></script>
+  <script src="common.js"></script>
+  <script src="hud.js"></script>
+  <script src="panels.js"></script>
+  <script src="calendar.js"></script>
+</body>
+</html>

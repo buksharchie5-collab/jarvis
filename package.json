@@ -1,0 +1,39 @@
+{
+  "name": "jarvis-assistant",
+  "productName": "JARVIS",
+  "version": "1.0.6",
+  "description": "JARVIS - a voice-driven AI desktop assistant that can see and control your computer.",
+  "main": "src/main/main.js",
+  "author": "JARVIS Contributors",
+  "license": "MIT",
+  "homepage": "https://github.com/YOUR_GITHUB_USER/jarvis",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/YOUR_GITHUB_USER/jarvis.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "dev": "electron . --dev",
+    "postinstall": "electron-builder install-app-deps",
+    "icons": "node scripts/make-icon.js",
+    "check": "node scripts/check.js",
+    "smoke": "node scripts/smoke.js",
+    "release:local": "node scripts/release-local.js",
+    "sidecar:setup": "powershell -NoProfile -ExecutionPolicy Bypass -File python/setup-venv.ps1",
+    "sidecar:setup:cuda": "powershell -NoProfile -ExecutionPolicy Bypass -File python/setup-venv.ps1 -Cuda",
+    "sidecar:build": "powershell -NoProfile -ExecutionPolicy Bypass -File python/build-sidecar.ps1",
+    "dist": "npm run icons && npm run sidecar:build && electron-builder --win",
+    "dist:nosidecar": "npm run icons && electron-builder --win",
+    "dist:mac": "npm run icons && bash python/build-sidecar.sh && electron-builder --mac",
+    "release": "npm run icons && npm run sidecar:build && electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.2.0",
+    "electron-updater": "^6.6.2",
+    "systeminformation": "^5.27.7"
+  },
+  "devDependencies": {
+    "electron": "^37.2.0",
+    "electron-builder": "^26.0.12"
+  }
+}

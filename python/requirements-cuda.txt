@@ -1,0 +1,4 @@
+# Optional: GPU speech recognition for faster-whisper (NVIDIA only).
+# CTranslate2 4.x needs CUDA 12 + cuDNN 9. These wheels ship the DLLs so no system CUDA install is needed.
+nvidia-cublas-cu12
+nvidia-cudnn-cu12>=9,<10

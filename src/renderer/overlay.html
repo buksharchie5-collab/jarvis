@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+<title>JARVIS control overlay</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; font-family: 'Segoe UI', system-ui, sans-serif; user-select: none; }
+  /* The glowing ring that shows JARVIS is in control of the screen. */
+  .ring {
+    position: fixed; inset: 0; pointer-events: none; border-radius: 10px;
+    border: 3px solid rgba(64, 190, 255, 0.95);
+    box-shadow: inset 0 0 18px 6px rgba(40, 160, 255, 0.55), inset 0 0 60px 12px rgba(40, 140, 255, 0.25);
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { border-color: rgba(64, 190, 255, 0.95); box-shadow: inset 0 0 18px 6px rgba(40, 160, 255, 0.55), inset 0 0 60px 12px rgba(40, 140, 255, 0.22); }
+    50% { border-color: rgba(120, 215, 255, 1); box-shadow: inset 0 0 26px 9px rgba(60, 180, 255, 0.7), inset 0 0 90px 18px rgba(40, 140, 255, 0.32); }
+  }
+  .bar {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+    display: none; align-items: center; gap: 12px; padding: 8px 10px 8px 16px;
+    background: rgba(4, 18, 32, 0.88); border: 1px solid rgba(64, 190, 255, 0.7); border-radius: 999px;
+    color: #cfeeff; font-size: 13px; box-shadow: 0 4px 24px rgba(0, 0, 0, 0.45), 0 0 18px rgba(40, 160, 255, 0.35);
+  }
+  body.primary .bar { display: flex; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #4fc3ff; box-shadow: 0 0 10px #4fc3ff; animation: blink 1s infinite; }
+  @keyframes blink { 50% { opacity: 0.35; } }
+  .hint { color: #8fb8cf; font-size: 12px; }
+  button {
+    background: #e0313a; color: #fff; border: 0; border-radius: 999px; padding: 7px 18px;
+    font-weight: 700; font-size: 13px; letter-spacing: 0.08em; cursor: pointer;
+  }
+  button:hover { background: #ff3b45; }
+</style>
+</head>
+<body>
+  <div class="ring"></div>
+  <div class="bar" id="bar">
+    <span class="dot"></span>
+    <span><b>JARVIS is controlling your screen</b> <span class="hint" id="what"></span></span>
+    <span class="hint">Ctrl+Alt+J to stop</span>
+    <button id="stop">STOP</button>
+  </div>
+  <script src="overlay.js"></script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'none'; object-src 'none'" />
+  <title>Welcome to JARVIS</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body class="onboarding">
+  <div class="ob-wrap">
+    <header class="titlebar">
+      <div class="brand">J.A.R.V.I.S.</div>
+      <div class="chips"><div class="chip"><span class="txt">INITIAL SETUP</span></div></div>
+      <div class="winbtns"><button id="ob-close" class="close" title="Close">&#x2715;</button></div>
+    </header>
+    <div class="ob-steps" id="ob-steps" style="margin-top:14px"></div>
+
+    <div class="ob-body">
+      <!-- 0 welcome -->
+      <section class="ob-page" data-step="0">
+        <canvas id="ob-reactor"></canvas>
+        <h1 style="text-align:center">Good day.</h1>
+        <p style="text-align:center; margin: 0 auto">I am JARVIS, your desktop assistant. I can open and control your apps, read your screen, manage files,
+          keep track of reminders and remember what matters to you. Let's take two minutes to get me configured.</p>
+      </section>
+
+      <!-- 1 AI -->
+      <section class="ob-page hidden" data-step="1">
+        <h1>Choose my brain</h1>
+        <p>You can change this any time in Settings.</p>
+        <div class="choice-grid" id="mode-choices">
+          <div class="choice" data-mode="local"><h4>Local · Ollama</h4><p class="muted">Runs on your PC. Private and free. Needs a decent GPU for speed.</p></div>
+          <div class="choice" data-mode="byok"><h4>Your own key</h4><p class="muted">Groq, Gemini or OpenRouter. Fast, uses your account. Keys are encrypted locally.</p></div>
+          <div class="choice" data-mode="hosted"><h4>JARVIS Cloud</h4><p class="muted">Use a hosted JARVIS backend. Nothing to configure if you have its URL.</p></div>
+        </div>
+        <div class="card hidden" id="ob-local">
+          <div id="ob-ollama-status" class="muted">Checking for Ollama...</div>
+          <div id="ob-ollama-rec" style="margin-top:8px"></div>
+          <div class="progress hidden" id="ob-pull-progress"><div></div></div>
+          <div id="ob-pull-status" class="muted"></div>
+        </div>
+        <div class="card hidden" id="ob-byok">
+          <div class="row">
+            <select id="ob-provider"><option value="groq">Groq (free tier, very fast)</option><option value="gemini">Google Gemini</option><option value="openrouter">OpenRouter</option></select>
+            <input type="password" id="ob-key" placeholder="Paste API key" />
+            <button class="btn" id="ob-key-save">Save key</button>
+          </div>
+          <div class="muted" id="ob-key-status" style="margin-top:6px"></div>
+        </div>
+        <div class="card hidden" id="ob-hosted">
+          <div class="row"><input type="url" id="ob-hosted-url" placeholder="https://your-jarvis-backend.onrender.com" />
+            <input type="text" id="ob-hosted-code" placeholder="Access code (optional)" style="max-width:200px" />
+            <button class="btn" id="ob-hosted-save">Connect</button></div>
+          <div class="muted" id="ob-hosted-status" style="margin-top:6px"></div>
+        </div>
+        <div class="row"><button class="btn" id="ob-test">Test connection</button><span id="ob-test-result" class="muted"></span></div>
+      </section>
+
+      <!-- 2 mic -->
+      <section class="ob-page hidden" data-step="2">
+        <h1>Microphone check</h1>
+        <p>Pick your microphone, press Test and say something. The bar should jump when you speak.</p>
+        <div class="row"><select id="ob-mic" style="flex:1"></select><button class="btn primary" id="ob-mic-test">Test</button></div>
+        <div class="meter" style="margin-top:14px"><div id="ob-meter"></div></div>
+        <p id="ob-mic-result"></p>
+        <p class="muted" id="ob-voice-off-note">If the voice engine isn't running yet (first start downloads speech models), you can skip this and use text chat - voice will come online by itself.</p>
+      </section>
+
+      <!-- 3 voice & personality -->
+      <section class="ob-page hidden" data-step="3">
+        <h1>Voice &amp; manners</h1>
+        <div class="field"><label>Voice</label>
+          <select id="ob-voice">
+            <option value="piper:en_GB-alan-medium">Alan - calm British male (offline)</option>
+            <option value="piper:en_GB-northern_english_male-medium">Northern English male (offline)</option>
+            <option value="piper:en_GB-jenny_dioco-medium">Jenny - British female (offline)</option>
+            <option value="kokoro:bm_george">George - Kokoro, higher quality (offline, optional install)</option>
+            <option value="elevenlabs:">ElevenLabs (cloud, needs key)</option>
+          </select></div>
+        <div class="field hidden" id="ob-eleven"><label>ElevenLabs key</label><div class="row"><input type="password" id="ob-eleven-key" /><button class="btn small" id="ob-eleven-save">Save</button></div></div>
+        <div class="field"><label>Address you as</label><select id="ob-address"><option value="sir">Sir</option><option value="ma'am">Ma'am</option><option value="boss">Boss</option><option value="friend">Informal</option></select></div>
+        <div class="field"><label>Your name (optional)</label><input type="text" id="ob-name" /></div>
+        <div class="row" style="margin-top:12px"><button class="btn primary" id="ob-tts-test">Hear my voice</button></div>
+      </section>
+
+      <!-- 4 permissions -->
+      <section class="ob-page hidden" data-step="4">
+        <h1>Permissions &amp; safety</h1>
+        <div id="ob-perm-win">
+          <p>Windows needs to allow desktop apps to use the microphone:</p>
+          <button class="btn" data-privacy="microphone">Open microphone privacy settings</button>
+          <p class="muted">Turn on <b>"Let desktop apps access your microphone"</b>.</p>
+        </div>
+        <div id="ob-perm-mac" class="hidden">
+          <p>macOS needs three permissions for JARVIS (and its helper "jarvis-sidecar"):</p>
+          <div class="row"><button class="btn" data-privacy="accessibility">Accessibility</button><button class="btn" data-privacy="screen">Screen Recording</button><button class="btn" data-privacy="microphone">Microphone</button></div>
+          <p class="muted">Add JARVIS in each list, then restart JARVIS.</p>
+        </div>
+        <div class="card">
+          <b>Your safety controls</b>
+          <ul class="muted" style="line-height:1.8">
+            <li><b>Ctrl + Alt + J</b> - kill switch, halts everything instantly. Or click the big STOP button.</li>
+            <li>Slam the mouse into <b>any screen corner</b> while I'm moving it to abort.</li>
+            <li>I always ask - and wait for a clear "yes" - before deleting, shutting down, running commands, sending or buying anything.</li>
+            <li>I never type passwords or payment details.</li>
+          </ul>
+        </div>
+        <div class="field"><label>Launch JARVIS when I sign in</label><input type="checkbox" id="ob-startup" /></div>
+      </section>
+
+      <!-- 5 done -->
+      <section class="ob-page hidden" data-step="5">
+        <h1>All systems online</h1>
+        <p>Try saying <b>"Hey Jarvis"</b> then:</p>
+        <ul class="muted" style="line-height:1.9">
+          <li>"Open Spotify and play my liked songs."</li>
+          <li>"What's my CPU temperature?"</li>
+          <li>"Tidy up my Downloads folder."</li>
+          <li>"Remind me to stretch in 30 minutes."</li>
+          <li>"Launch Rocket League."</li>
+        </ul>
+        <p>Or press <b>Ctrl + Alt + Space</b> to talk without the wake word, or simply type.</p>
+      </section>
+    </div>
+
+    <footer class="ob-foot">
+      <button class="btn" id="ob-back">Back</button>
+      <button class="btn primary" id="ob-next">Begin</button>
+    </footer>
+  </div>
+  <script src="reactor.js"></script>
+  <script src="common.js"></script>
+  <script src="onboarding.js"></script>
+</body>
+</html>

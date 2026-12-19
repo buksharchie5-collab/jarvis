@@ -1,0 +1,92 @@
+appId: com.jarvis.assistant
+productName: JARVIS
+copyright: Copyright (c) JARVIS Contributors
+
+directories:
+  output: release
+  buildResources: build
+
+files:
+  - src/**/*
+  - config/**/*
+  - package.json
+  - "!**/*.map"
+
+# The Python sidecar (PyInstaller one-folder build) is shipped next to the app,
+# outside the asar archive, so it can be executed directly.
+extraResources:
+  - from: build
+    to: .
+    filter:
+      - local-update.json
+  - from: python/dist/jarvis-sidecar
+    to: sidecar
+    filter:
+      - "**/*"
+
+asarUnpack:
+  - "**/node_modules/better-sqlite3/**"
+
+publish:
+  provider: github
+  owner: YOUR_GITHUB_USER
+  repo: jarvis
+  releaseType: release
+
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.ico
+  artifactName: JARVIS-Setup-${version}.${ext}
+  requestedExecutionLevel: asInvoker
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: JARVIS
+  deleteAppDataOnUninstall: false
+
+mac:
+  target:
+    - target: dmg
+      arch: [arm64]
+    - target: zip
+      arch: [arm64]
+  # Not code-signed (needs a paid Apple Developer ID). First launch: right-click > Open.
+  identity: null
+  icon: build/icon.png
+  category: public.app-category.productivity
+  hardenedRuntime: false
+  gatekeeperAssess: false
+  entitlements: build/entitlements.mac.plist
+  entitlementsInherit: build/entitlements.mac.plist
+  extendInfo:
+    NSMicrophoneUsageDescription: JARVIS listens for the wake word and your voice commands.
+    NSAppleEventsUsageDescription: JARVIS controls other applications on your behalf when you ask it to.
+    NSScreenCaptureUsageDescription: JARVIS reads your screen so it can find and click things for you.
+
+linux:
+  # Fedora / RHEL (.rpm) plus a portable AppImage for any distro.
+  target:
+    - target: rpm
+      arch: [x64]
+    - target: AppImage
+      arch: [x64]
+  icon: build/icon.png
+  category: Utility
+  synopsis: JARVIS desktop AI assistant
+  artifactName: JARVIS-${version}.${ext}
+  executableName: jarvis
+
+rpm:
+  depends:
+    - portaudio
+    - libXtst
+    - libnotify
+
+dmg:
+  artifactName: JARVIS-${version}-mac-${arch}.${ext}

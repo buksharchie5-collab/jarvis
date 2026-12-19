@@ -1,0 +1,79 @@
+{
+  "version": 2,
+  "onboarded": false,
+  "user": {
+    "address": "sir",
+    "name": "",
+    "lastGreeted": ""
+  },
+  "ai": {
+    "mode": "local",
+    "byokProvider": "groq",
+    "local": {
+      "baseUrl": "http://127.0.0.1:11434",
+      "model": "qwen2.5:7b",
+      "visionModel": "qwen2.5vl:7b"
+    },
+    "groq": {
+      "model": "openai/gpt-oss-120b",
+      "visionModel": "meta-llama/llama-4-scout-17b-16e-instruct"
+    },
+    "gemini": {
+      "model": "gemini-2.5-flash",
+      "visionModel": "gemini-2.5-flash"
+    },
+    "openrouter": {
+      "model": "google/gemini-2.5-flash",
+      "visionModel": "google/gemini-2.5-flash"
+    },
+    "hosted": {
+      "baseUrl": "https://your-jarvis-backend.onrender.com",
+      "accessCode": ""
+    },
+    "temperature": 0.3,
+    "maxSteps": 20,
+    "visionLocateMode": "grid",
+    "historyTurns": 12
+  },
+  "voice": {
+    "enabled": true,
+    "wakeWord": true,
+    "wakeModel": "hey_jarvis",
+    "wakeThreshold": 0.3,
+    "inputDevice": null,
+    "outputDevice": null,
+    "stt": {
+      "engine": "local",
+      "model": "small.en",
+      "device": "auto"
+    },
+    "tts": {
+      "engine": "piper",
+      "piperVoice": "en_GB-alan-medium",
+      "kokoroVoice": "bm_george",
+      "elevenVoiceId": "JBFqnCBsd6RMkjVDRZzb",
+      "rate": 1.0
+    },
+    "speakInTextMode": true
+  },
+  "hotkeys": {
+    "pushToTalk": "Control+Alt+Space",
+    "toggleHud": "Control+Alt+H"
+  },
+  "personality": {
+    "verbosity": "short"
+  },
+  "system": {
+    "launchOnStartup": false,
+    "startMinimized": false,
+    "startInMini": false,
+    "clipboardHistory": true,
+    "autoUpdate": true,
+    "autoInstallUpdates": true
+  },
+  "safety": {
+    "failsafe": true,
+    "controlOverlay": true,
+    "confirmTimeoutSec": 45
+  }
+}
