@@ -159,6 +159,50 @@ class ChatClient {
   }
 
   /**
+   * Plain reply (no tools), streamed: onText(textSoFar) is called as words arrive, so the
+   * reply can be spoken before it is finished. Falls back to a normal chat() on any problem.
+   */
+  async chatStream({ messages, signal, maxTokens = 400, temperature, onText }) {
+    let useModel = this.model;
+    if (isLimited(useModel)) return this.chat({ messages, signal, maxTokens, temperature });
+    const body = { model: useModel, messages, temperature: temperature ?? this.temperature, max_tokens: maxTokens, stream: true };
+    if (/gpt-oss/i.test(body.model) && /groq|openrouter/i.test(this.baseUrl)) body.reasoning_effort = 'low';
+    let res;
+    try {
+      const timeout = AbortSignal.timeout(this.timeoutMs);
+      res = await fetch(this.baseUrl.replace(/\/+$/, '') + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {}), ...this.headers },
+        body: JSON.stringify(body),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      });
+    } catch (err) {
+      if (signal?.aborted) throw new Error('Aborted');
+      return this.chat({ messages, signal, maxTokens, temperature });
+    }
+    if (!res.ok || !res.body) return this.chat({ messages, signal, maxTokens, temperature });
+    const decoder = new TextDecoder();
+    let buf = '';
+    let content = '';
+    for await (const chunk of res.body) {
+      buf += decoder.decode(chunk, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, nl).trim();
+        buf = buf.slice(nl + 1);
+        if (!line.startsWith('data:')) continue;
+        const data = line.slice(5).trim();
+        if (data === '[DONE]') continue;
+        try {
+          const delta = JSON.parse(data).choices?.[0]?.delta?.content;
+          if (delta) { content += delta; onText?.(content); }
+        } catch { /* partial line */ }
+      }
+    }
+    return { content, toolCalls: [] };
+  }
+
+  /**
    * Chat with optional tools.
    * @returns {Promise<{content: string, toolCalls: {id, name, arguments}[]}>}
    */

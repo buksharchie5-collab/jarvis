@@ -4,6 +4,7 @@ Barge-in: the wake word stays active while JARVIS is speaking (with a slightly h
 threshold to resist echo). Saying "Hey Jarvis" or pressing push-to-talk stops speech instantly.
 """
 import queue
+import re
 import threading
 import time
 
@@ -130,6 +131,9 @@ class VoiceEngine:
         self._wanted_input = None
         self.speak_gen = 0
         self._speak_thread = None
+        self._speak_queue = []
+        self._speak_lock = threading.Lock()
+        self._speaking_now = False
 
     # ------------------------------------------------------------ config
     def configure(self, p):
@@ -320,6 +324,8 @@ class VoiceEngine:
         self._started = False
         self._partial_at = 0
         self._partial_busy = False
+        self._partial_last = ""
+        self._partial_same = 0
         self._capture_id = getattr(self, "_capture_id", 0) + 1
         self.capture_reason = reason
         self.capturing = True
@@ -372,6 +378,13 @@ class VoiceEngine:
                 text = self.stt.transcribe(audio, quick=True)
                 if text and self.capturing and cid == self._capture_id:
                     rpc.emit("partial", {"text": text, "reason": reason, "capture": cid})
+                    # No new words for about 1.6 s (3 readings in a row agree): you've finished,
+                    # even if the room is too noisy for the silence detector to notice.
+                    norm = re.sub(r"[^a-z0-9 ]", "", text.lower()).strip()
+                    self._partial_same = self._partial_same + 1 if norm and norm == self._partial_last else 0
+                    self._partial_last = norm
+                    if self._partial_same >= 2:
+                        self.commit(text, cid)
             except Exception:
                 pass
             finally:
@@ -464,8 +477,19 @@ class VoiceEngine:
         o.close()
         return {"path": out, "seconds": round(len(audio) / sr, 1)}
 
-    def speak(self, text, listen_after=False, listen_reason="confirm"):
+    def speak(self, text, listen_after=False, listen_reason="confirm", append=False):
         text = (text or "").strip()
+        # append: add to what is being said now (a reply spoken sentence by sentence as it arrives).
+        # An empty append with listen_after means "listen once you have finished speaking".
+        if append:
+            with self._speak_lock:
+                if self._speaking_now:
+                    self._speak_queue.append((text, listen_after, listen_reason))
+                    return {"ok": True, "queued": True}
+            if not text:
+                if listen_after and self.stream is not None and not self.capturing:
+                    self._start_capture(listen_reason)
+                return {"ok": True}
         if not text:
             return {"ok": False}
         self.stop_speaking()
@@ -473,26 +497,46 @@ class VoiceEngine:
             self._speak_thread.join(timeout=1.0)
         self.speak_gen += 1
         gen = self.speak_gen
+        with self._speak_lock:
+            self._speak_queue = [(text, listen_after, listen_reason)]
+            self._speaking_now = True
 
         def run():
             self.player.reset()
             rpc.emit("tts_start", {})
-            ok = False
+            ok = True
+            last = (text, listen_after, listen_reason)
             try:
-                ok = self.player.play(self.tts.stream(text, lambda: self.player.stopped or gen != self.speak_gen))
+                while ok and gen == self.speak_gen:
+                    with self._speak_lock:
+                        if not self._speak_queue:
+                            self._speaking_now = False
+                            break
+                        last = self._speak_queue.pop(0)
+                    if not last[0]:
+                        continue
+                    ok = self.player.play(self.tts.stream(last[0], lambda: self.player.stopped or gen != self.speak_gen))
             except Exception as e:
+                ok = False
                 rpc.emit("error", {"message": f"Text-to-speech error: {e}"})
             finally:
+                with self._speak_lock:
+                    if gen == self.speak_gen:
+                        self._speaking_now = False
+                        self._speak_queue = []
                 rpc.emit("tts_end", {"interrupted": not ok})
-            if ok and listen_after and gen == self.speak_gen and self.stream is not None:
+            if ok and last[1] and gen == self.speak_gen and self.stream is not None:
                 time.sleep(0.15)
-                self._start_capture(listen_reason)
+                self._start_capture(last[2])
 
         self._speak_thread = threading.Thread(target=run, daemon=True, name="tts")
         self._speak_thread.start()
         return {"ok": True, "queued": True}
 
     def stop_speaking(self):
+        with self._speak_lock:
+            self._speak_queue = []
+            self._speaking_now = False
         self.speak_gen += 1
         self.player.stop()
         return {"ok": True}

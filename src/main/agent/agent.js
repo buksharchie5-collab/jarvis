@@ -53,15 +53,31 @@ class Agent extends EventEmitter {
   }
 
   /** Conversation only: one quick reply, no tools offered, so nothing on the PC is touched. */
-  async talk(text, signal) {
+  async talk(text, signal, onSentence) {
     let system = buildSystemPrompt({ settings: this.settings, facts: this.store.listFacts() });
     system += '\nThis is casual conversation, not a task: reply naturally in one or two short spoken sentences. You have no tools in this reply. If the user actually wants something done on the computer, ask them to say it as a command, e.g. "open Spotify".';
     if (this.settings.get('ai.mode') === 'local' && /qwen3/i.test(this.settings.get('ai.local.model') || '')) system += '\n/no_think';
     const messages = [{ role: 'system', content: system }, ...this.history().slice(-8), { role: 'user', content: text }];
     const client = await this.providers.client();
     try {
-      const res = await client.chat({ messages, tools: [], signal, maxTokens: 220 });
-      return (res.content || '').trim() || 'Quite.';
+      if (!onSentence || !client.chatStream) {
+        const res = await client.chat({ messages, tools: [], signal, maxTokens: 220 });
+        return (res.content || '').trim() || 'Quite.';
+      }
+      // Speak each sentence as soon as it is complete instead of waiting for the whole reply.
+      // Each sentence goes out the moment it is complete; a final empty call marks the end.
+      let sent = 0;
+      const push = (s) => onSentence(s, false);
+      const res = await client.chatStream({ messages, signal, maxTokens: 220, onText: (all) => {
+        const rest = all.slice(sent);
+        const m = /^[\s\S]*?[.!?](?=\s)/.exec(rest);
+        if (m && m[0].trim().length >= 12) { push(m[0].trim()); sent += m[0].length; }
+      } });
+      const full = (res.content || '').trim();
+      const tail = full.slice(sent).trim();
+      if (tail) push(tail);
+      onSentence('', true);
+      return full || 'Quite.';
     } catch (err) {
       if (signal && signal.aborted) throw err;
       // Small talk should never end in an error message.

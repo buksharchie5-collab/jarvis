@@ -21,6 +21,7 @@ class Assistant extends EventEmitter {
   init() {
     const sc = this.sidecar;
     sc.on('event:wake', (d) => {
+      this.warmLocalModel();
       this.activity.log('voice', `Wake word detected (${(d.score ?? 0).toFixed?.(2) ?? ''})`, 'info');
       this.speaking = false; // the sidecar already cut speech off (barge-in)
       this.setState('listening');
@@ -179,9 +180,20 @@ class Assistant extends EventEmitter {
       const instant = reply != null;
       // Commands get the tool-using agent; plain conversation gets words only (no tools).
       const chatty = !instant && !isCommand(text);
-      // Multi-step tasks: a quick spoken acknowledgement so you know it heard you.
-      if (!instant && !chatty && talking) this.speak(`On it, ${addr}.`);
-      if (!instant) reply = chatty ? await this.agent.talk(text, signal) : await this.agent.run(text, signal);
+      // Longer tasks: say "On it" only if it is still working after 2 seconds.
+      const onIt = !instant && !chatty && talking ? setTimeout(() => { if (!signal.aborted && this.busy) this.speak(`On it, ${addr}.`); }, 2000) : null;
+      // Conversation: speak the reply sentence by sentence as the AI writes it.
+      let streamed = false;
+      const onSentence = talking ? (sentence, last) => {
+        if (signal.aborted) return;
+        const follow = last && source === 'voice';
+        if (sentence) { this.speak(sentence, { append: streamed }); streamed = true; }
+        // End of the reply: listen for your answer once the last sentence has been said.
+        if (follow && streamed && this.sidecar.ready) this.sidecar.request('tts.speak', { text: '', append: true, listen_after: true, listen_reason: 'followup' }).catch(() => {});
+      } : null;
+      try {
+        if (!instant) reply = chatty ? await this.agent.talk(text, signal, onSentence) : await this.agent.run(text, signal);
+      } finally { clearTimeout(onIt); }
       if (signal.aborted) return;
       // Instant-command turns are kept out of the AI's history (marked), so it never
       // learns to answer with words instead of actually using its tools.
@@ -191,12 +203,13 @@ class Assistant extends EventEmitter {
       this.busy = false;
       const speakIt = this.voiceOn() && source !== 'phone' && source !== 'telegram' && (source === 'voice' || source === 'calendar' || this.settings.get('voice.speakInTextMode') !== false);
       if (instant && spokeStart && /^Opening /.test(reply)) { this.setState('idle'); } // already said; "is open" follows
+      else if (streamed) { /* already spoken as it arrived */ }
       else if (speakIt && source === 'voice' && chatty) {
         // Conversation: reply, then keep listening briefly so it flows like a normal chat.
         this.speak(reply, { listenAfter: true, listenReason: 'followup' });
       } else if (speakIt && source === 'voice' && !instant && this.settings.get('voice.askAnythingElse') !== false) {
-        // Spoken tasks end with "Anything else?" and listen for the answer (no wake word needed).
-        this.speak(`${reply} Anything else, ${this.settings.get('user.address') || 'sir'}?`, { listenAfter: true, listenReason: 'followup' });
+        // Spoken tasks: reply, then listen briefly for a follow-up (no wake word needed).
+        this.speak(reply, { listenAfter: true, listenReason: 'followup' });
       } else if (speakIt) this.speak(reply);
       else this.setState('idle');
     } catch (err) {
@@ -259,7 +272,15 @@ class Assistant extends EventEmitter {
       .slice(0, 900);
   }
 
-  async speak(text, { listenAfter = false, listenReason = 'confirm' } = {}) {
+  /** Local AI: load the model into memory while you are still talking (it unloads after 5 idle minutes). */
+  warmLocalModel() {
+    if (this.settings.get('ai.mode') !== 'local' || Date.now() - (this._warmedAt || 0) < 60000) return;
+    this._warmedAt = Date.now();
+    const base = String(this.settings.get('ai.local.baseUrl') || 'http://127.0.0.1:11434').replace(/\/+$/, '').replace(/\/v1$/, '');
+    fetch(`${base}/api/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: this.settings.get('ai.local.model'), prompt: '', keep_alive: '15m' }), signal: AbortSignal.timeout(60000) }).catch(() => {});
+  }
+
+  async speak(text, { listenAfter = false, listenReason = 'confirm', append = false } = {}) {
     text = Assistant.speakable(text);
     if (!text) { if (!this.busy) this.setState('idle'); return; }
     // Voice engine restarting (e.g. right after STOP)? Wait for it instead of staying silent.
@@ -271,7 +292,7 @@ class Assistant extends EventEmitter {
       });
       if (!ok) { this.toast('Voice engine is not ready - reply shown on screen.', 'error'); if (!this.busy) this.setState('idle'); return; }
     }
-    this.sidecar.request('tts.speak', { text, listen_after: listenAfter, listen_reason: listenReason }, { timeout: 15000 })
+    this.sidecar.request('tts.speak', { text, listen_after: listenAfter, listen_reason: listenReason, append }, { timeout: 15000 })
       .catch((err) => { this.toast(`Speech failed: ${err.message}`, 'error'); if (!this.busy) this.setState('idle'); });
   }
 
