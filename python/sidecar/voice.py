@@ -19,6 +19,7 @@ from .wake import WakeWord
 # deadlock if two threads import them at the same time. Import them once, in order, on a
 # single thread; everything that needs them waits for this.
 IMPORTS_READY = threading.Event()
+PREROLL_FRAMES = 6  # 6 x 80 ms = about half a second kept from before the wake word fires
 
 
 def _preload_imports():
@@ -101,6 +102,7 @@ def _input_candidates(value):
 
 class VoiceEngine:
     def __init__(self):
+        self._recent = []
         self.cfg = {}
         self.keys = {}
         self.enabled = False
@@ -283,6 +285,9 @@ class VoiceEngine:
             if self.capturing:
                 self._feed(frame)
                 continue
+            self._recent.append(frame)
+            if len(self._recent) > PREROLL_FRAMES:
+                self._recent.pop(0)
             w = self.wake
             if w is not None and w.model is not None and now >= self._cooldown_until:
                 try:
@@ -300,10 +305,16 @@ class VoiceEngine:
         if self.player.playing:
             self.stop_speaking()  # barge-in
         rpc.emit("wake", {"score": round(score, 3)})
+        # The wake word is detected a moment after it is said, so people who say the
+        # command straight away ("Hey Jarvis open Fortnite") lose its first word. Start
+        # the recording with the last half-second of audio so nothing is cut off.
+        preroll = list(self._recent)
         self._start_capture("wake")
+        self._cap = preroll
 
     # ------------------------------------------------------------ capture
     def _start_capture(self, reason):
+        self._recent = []
         self._cap = []
         self._speech_ms = self._silence_ms = self._elapsed_ms = 0
         self._started = False

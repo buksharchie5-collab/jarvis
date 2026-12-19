@@ -109,12 +109,16 @@ if sys.platform == "win32":
             app = _app_name(hwnd)
             if app.lower() in ("jarvis.exe", "electron.exe") and "JARVIS" in title:
                 continue
+            r = wintypes.RECT()
+            user32.GetWindowRect(hwnd, ctypes.byref(r))
             out.append({
                 "id": str(hwnd),
                 "title": title,
                 "app": app,
                 "active": hwnd == active_h,
                 "minimized": bool(user32.IsIconic(hwnd)),
+                "width": r.right - r.left,
+                "height": r.bottom - r.top,
             })
         return out
 

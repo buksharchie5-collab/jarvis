@@ -29,7 +29,7 @@ jobs:
 
   windows:
     needs: create-release
-    if: github.event_name == 'push' || inputs.windows
+    if: inputs.windows  # Windows is built on the PC (with the GPU voice engine) and uploaded from there
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4

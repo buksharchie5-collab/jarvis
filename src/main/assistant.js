@@ -201,12 +201,20 @@ class Assistant extends EventEmitter {
     const known = new Set((before || []).map((w) => w.id));
     const words = String(name).toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !/^(player|launcher|app|the)$/.test(w));
     const start = Date.now();
+    let seen = new Set();
     while (Date.now() - start < 90000) {
       await new Promise((r) => setTimeout(r, 1500));
       if (signal.aborted) return;
       const wins = await this.sidecar.request('window.list', {}, { timeout: 3000 }).catch(() => null);
       if (!wins) continue;
-      const hit = wins.find((w) => !known.has(w.id) && words.some((k) => `${w.title} ${w.app}`.toLowerCase().includes(k)));
+      // A real app window: new, matching, full-sized, not a launcher/anti-cheat/splash
+      // helper, and still there on the next check (so a flash-in splash never counts).
+      const SIDE = /launcher|anti.?cheat|eac|battleye|splash|crash|updat|setup|install|bootstrap|helper/i;
+      const real = wins.filter((w) => !known.has(w.id) && !SIDE.test(w.app || '') && !SIDE.test(w.title || '')
+        && (w.width == null || (w.width >= 640 && w.height >= 400))
+        && words.some((k) => `${w.title} ${w.app}`.toLowerCase().includes(k)));
+      const hit = real.find((w) => seen.has(w.id));
+      seen = new Set(real.map((w) => w.id));
       if (hit) {
         const addr = this.settings.get('user.address') || 'sir';
         const msg = `${name} is open, ${addr}.`;
