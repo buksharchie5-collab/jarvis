@@ -7,7 +7,7 @@ const { EventEmitter } = require('events');
 const { safeStorage } = require('electron');
 const { paths } = require('./paths');
 
-const SECRET_NAMES = ['groqKey', 'geminiKey', 'openrouterKey', 'elevenlabsKey', 'hostedToken', 'twilioToken'];
+const SECRET_NAMES = ['groqKey', 'geminiKey', 'openrouterKey', 'elevenlabsKey', 'hostedToken', 'twilioToken', 'telegramToken'];
 
 function isObj(v) {
   return v && typeof v === 'object' && !Array.isArray(v);

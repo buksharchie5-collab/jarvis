@@ -90,6 +90,7 @@ HANDLERS = {
     # voice
     "tts.speak": lambda p: voice.speak(p.get("text", ""), bool(p.get("listen_after")), p.get("listen_reason") or "confirm"),
     "tts.stop": lambda p: voice.stop_speaking(),
+    "tts.render": lambda p: voice.render_voice_note(p.get("text", "")),
     "voice.listen": lambda p: voice.listen(p.get("reason", "ptt")),
     "voice.cancel": lambda p: voice.cancel_listen(),
     "voice.devices": lambda p: voice.devices(),

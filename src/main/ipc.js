@@ -6,7 +6,7 @@ const ollama = require('./llm/ollama');
 const { paths } = require('./paths');
 
 function registerIpc(c) {
-  const { settings, store, activity, safety, sidecar, providers, tools, windows, assistant, stats, broadcast, applySystemSettings, updater, phone } = c;
+  const { settings, store, activity, safety, sidecar, providers, tools, windows, assistant, stats, broadcast, applySystemSettings, updater, phone, telegram } = c;
   const handle = (ch, fn) => ipcMain.handle(ch, async (e, ...args) => {
     try { return await fn(e, ...args); } catch (err) { return { error: err.message }; }
   });
@@ -155,6 +155,13 @@ function registerIpc(c) {
   handle('calendar:range', (_e, from, to) => cal.occurrences(store.allEvents(), Number(from), Number(to)));
   handle('calendar:all', () => store.allEvents());
   const phoneTry = async (fn) => { try { return await fn(); } catch (err) { return { error: err.message }; } };
+  handle('telegram:pair', () => phoneTry(() => telegram.startPairing()));
+  handle('telegram:unpair', () => phoneTry(() => { telegram.unpair(); return { ok: true }; }));
+  handle('telegram:test', () => phoneTry(async () => {
+    await telegram.message('JARVIS here. The Telegram link is working.');
+    await telegram.voiceNote(`Good day, ${settings.get('user.address') || 'sir'}. This is how I sound in a voice note.`);
+    return { ok: true };
+  }));
   handle('phone:test-message', () => phoneTry(() => phone.message(`JARVIS here, ${settings.get('user.address') || 'sir'}. The phone link is working. Message me a command any time, e.g. "what's on my calendar".`)));
   handle('phone:test-call', () => phoneTry(() => phone.call(`Good day, ${settings.get('user.address') || 'sir'}. This is JARVIS. The phone link is working.`)));
   handle('calendar:save', (_e, ev) => {

@@ -21,6 +21,7 @@ const { AppIndex } = require('./services/appIndex');
 const { Stats } = require('./services/stats');
 const { Scheduler } = require('./services/scheduler');
 const { Phone } = require('./services/phone');
+const { Telegram } = require('./services/telegram');
 const { ClipboardWatcher } = require('./services/clipboard');
 const { registerIpc } = require('./ipc');
 const { initUpdater } = require('./updater');
@@ -68,13 +69,19 @@ function boot() {
     onQuit: () => { windows.quitting = true; app.quit(); },
   }));
   const phone = (core.phone = new Phone({ settings, activity }));
-  // Replies to commands that came from WhatsApp go back to WhatsApp as well.
+  const telegram = (core.telegram = new Telegram({
+    settings, activity,
+    renderVoice: (text) => sidecar.request('tts.render', { text }, { timeout: 90000 }).then((r) => r.path),
+  }));
+  // Replies to commands that came from your phone go back to your phone as well.
   const relayToPhone = (channel, data) => {
-    if (core.assistant?.lastSource !== 'phone' || !data) return;
+    const src = core.assistant?.lastSource;
+    if ((src !== 'phone' && src !== 'telegram') || !data) return;
+    const link = src === 'telegram' ? telegram : phone;
     let text = null;
     if (channel === 'transcript' && !data.partial && (data.role === 'assistant' || (data.role === 'system' && /stopped/i.test(data.text)))) text = data.text;
     if (channel === 'confirm') text = `Confirm: ${data.title}${data.detail ? ' - ' + data.detail : ''}\nReply YES to allow it or NO to cancel.`;
-    if (text) phone.message(text).catch((err) => activity.log('phone', err.message, 'error'));
+    if (text) link.message(text).catch((err) => activity.log('phone', err.message, 'error'));
   };
   const broadcast = (channel, data) => { windows.broadcast(channel, data); relayToPhone(channel, data); };
 
@@ -86,6 +93,7 @@ function boot() {
     notifyMemoryChanged: () => broadcast('memory-changed'),
     calendarChanged: () => broadcast('calendar'),
     phone,
+    telegram,
     safety, store, settings, appIndex, stats, scheduler, shell, tools, signal,
     agent: agentRef,
   });
@@ -100,7 +108,15 @@ function boot() {
   // "stop" halts everything); the reply goes back to WhatsApp via relayToPhone.
   phone.on('command', (text) => assistant.handleUtterance(text, 'phone'));
   phone.start();
+  telegram.on('command', (text) => assistant.handleUtterance(text, 'telegram'));
+  telegram.on('paired', () => broadcast('telegram-paired'));
+  telegram.start();
   const phoneAlert = (text) => {
+    const tg = settings.get('telegram') || {};
+    if (tg.enabled && tg.remindersToTelegram !== false && telegram.ready()) {
+      (tg.voiceNotes !== false ? telegram.voiceNote(text) : telegram.message(text))
+        .catch(() => telegram.message(text)).catch((err) => activity.log('phone', err.message, 'error'));
+    }
     const p = settings.get('phone') || {};
     if (!p.enabled) return;
     if (p.remindersToWhatsApp !== false) phone.message(text).catch((err) => activity.log('phone', err.message, 'error'));
@@ -162,7 +178,7 @@ function boot() {
 
   const updater = (core.updater = initUpdater({ settings, broadcast, activity, isBusy: () => Boolean(core.assistant && core.assistant.busy) }));
 
-  registerIpc({ settings, store, activity, safety, sidecar, providers, tools, windows, assistant, stats, broadcast, applySystemSettings, updater, phone: core.phone });
+  registerIpc({ settings, store, activity, safety, sidecar, providers, tools, windows, assistant, stats, broadcast, applySystemSettings, updater, phone: core.phone, telegram: core.telegram });
   registerHotkeys();
 
   sidecar.start();

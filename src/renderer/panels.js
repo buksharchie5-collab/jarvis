@@ -301,6 +301,20 @@
   };
   $('#phone-test-msg').onclick = () => phoneTest(J.phone.testMessage, 'Sent - check WhatsApp');
   $('#phone-test-call').onclick = () => phoneTest(J.phone.testCall, 'Calling your phone now');
+  const tgShow = (text, cls) => { $('#tg-result').className = cls || 'muted'; $('#tg-result').textContent = text; };
+  $('#tg-pair').onclick = async () => {
+    tgShow('Contacting Telegram...');
+    const r = await J.telegram.pair();
+    if (r.error) return tgShow('✕ ' + r.error, 'err-text');
+    tgShow(`Send ${r.code} to @${r.bot} in Telegram (valid 10 minutes)`, 'ok-text');
+  };
+  J.on('telegram-paired', () => tgShow('✓ Paired with your phone', 'ok-text'));
+  $('#tg-test').onclick = async () => {
+    tgShow('Sending...');
+    const r = await J.telegram.test();
+    tgShow(r.error ? '✕ ' + r.error : '✓ Sent a message and a voice note - check Telegram', r.error ? 'err-text' : 'ok-text');
+  };
+  $('#tg-unpair').onclick = async () => { await J.telegram.unpair(); tgShow('Unpaired. Press Pair my phone to link again.'); };
   window.Panels = window.Panels || {};
   window.Panels.voiceStatus = (d) => {
     const el = $('#voice-status');

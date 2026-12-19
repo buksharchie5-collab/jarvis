@@ -290,17 +290,31 @@
 
         <!-- PHONE -->
         <div class="section" id="set-phone">
-          <h3>Phone - WhatsApp and calls</h3>
-          <div class="card muted">JARVIS can WhatsApp you, ring you, and take commands you WhatsApp back. It only ever talks to <b>your</b> number below; messages from anyone else are ignored. Anything risky still asks you YES or NO first, and "stop" halts everything. Uses a Twilio account (free trial credit, then pennies per message).</div>
-          <div class="field"><label>Phone link on</label><input type="checkbox" data-path="phone.enabled" data-type="bool" /></div>
+          <h3>Phone - Telegram (free)</h3>
+          <div class="card muted">Message JARVIS commands from your phone, and get reminders as text or voice notes in JARVIS's voice. Free, through your own Telegram bot. JARVIS only listens to the phone you pair; anyone else is ignored. Risky actions still ask YES or NO, and "stop" halts everything.</div>
+          <div class="card">
+            <b>Set up (2 minutes):</b><br>
+            1. In Telegram on your phone, open <b>@BotFather</b>, send <b>/newbot</b>, pick any name and a username ending in "bot".<br>
+            2. BotFather replies with a token like <code>123456:ABC-...</code>. Paste it below and press Save.<br>
+            3. Press <b>Pair my phone</b>, then send the 6-digit code to your new bot.
+          </div>
+          <div class="field"><label>Bot token</label><div class="row"><input type="password" data-secret="telegramToken" /><button class="btn small" data-save-secret="telegramToken">Save</button><span class="muted" data-secret-status="telegramToken"></span></div></div>
+          <div class="row" style="margin:8px 0 12px"><button class="btn primary" id="tg-pair">Pair my phone</button><button class="btn" id="tg-test">Send test</button><button class="btn" id="tg-unpair">Unpair</button><span id="tg-result" class="muted"></span></div>
+          <div class="field"><label>Telegram link on</label><input type="checkbox" data-path="telegram.enabled" data-type="bool" /></div>
+          <div class="field"><label>Send reminders and calendar events to my phone</label><input type="checkbox" data-path="telegram.remindersToTelegram" data-type="bool" /></div>
+          <div class="field"><label>Send reminders as voice notes</label><input type="checkbox" data-path="telegram.voiceNotes" data-type="bool" /></div>
+
+          <h3 style="margin-top:22px">Real calls and WhatsApp (optional, paid - Twilio)</h3>
+          <div class="card muted">Only if you want JARVIS to actually ring your phone. Needs a Twilio account: about £1 a month for a number plus pennies per call or message.</div>
+          <div class="field"><label>Twilio link on</label><input type="checkbox" data-path="phone.enabled" data-type="bool" /></div>
           <div class="field"><label>Your mobile number</label><input type="text" data-path="phone.myNumber" placeholder="+447700900123" /></div>
           <div class="field"><label>Twilio Account SID</label><input type="text" data-path="phone.accountSid" placeholder="AC..." /></div>
           <div class="field"><label>Twilio Auth Token</label><div class="row"><input type="password" data-secret="twilioToken" /><button class="btn small" data-save-secret="twilioToken">Save</button><span class="muted" data-secret-status="twilioToken"></span></div></div>
           <div class="field"><label>WhatsApp sender</label><input type="text" data-path="phone.whatsappFrom" placeholder="whatsapp:+14155238886" /></div>
-          <div class="field"><label>Twilio number for calls</label><input type="text" data-path="phone.callFrom" placeholder="+44... (optional, needed for calls)" /></div>
-          <div class="field"><label>WhatsApp me reminders and calendar events</label><input type="checkbox" data-path="phone.remindersToWhatsApp" data-type="bool" /></div>
-          <div class="field"><label>Also ring me for reminders</label><input type="checkbox" data-path="phone.callForReminders" data-type="bool" /></div>
-          <div class="row" style="margin-top:12px"><button class="btn primary" id="phone-test-msg">Send test WhatsApp</button><button class="btn" id="phone-test-call">Test call</button><span id="phone-result" class="muted"></span></div>
+          <div class="field"><label>Twilio number for calls</label><input type="text" data-path="phone.callFrom" placeholder="+44..." /></div>
+          <div class="field"><label>WhatsApp me reminders</label><input type="checkbox" data-path="phone.remindersToWhatsApp" data-type="bool" /></div>
+          <div class="field"><label>Ring me for reminders</label><input type="checkbox" data-path="phone.callForReminders" data-type="bool" /></div>
+          <div class="row" style="margin-top:12px"><button class="btn" id="phone-test-msg">Send test WhatsApp</button><button class="btn" id="phone-test-call">Test call</button><span id="phone-result" class="muted"></span></div>
         </div>
 
         <!-- PERSONALITY -->

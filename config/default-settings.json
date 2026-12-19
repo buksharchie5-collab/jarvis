@@ -85,5 +85,11 @@
     "callVoice": "Polly.Brian-Neural",
     "remindersToWhatsApp": true,
     "callForReminders": false
+  },
+  "telegram": {
+    "enabled": false,
+    "chatId": null,
+    "voiceNotes": true,
+    "remindersToTelegram": true
   }
 }

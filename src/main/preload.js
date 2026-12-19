@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const invoke = (channel, ...args) => ipcRenderer.invoke(channel, ...args);
 
 const EVENTS = [
-  'calendar', 'state', 'transcript', 'step', 'plan', 'thought', 'agent-status', 'activity', 'stats', 'confirm', 'confirm-clear',
+  'calendar', 'telegram-paired', 'state', 'transcript', 'step', 'plan', 'thought', 'agent-status', 'activity', 'stats', 'confirm', 'confirm-clear',
   'level', 'toast', 'sidecar', 'voice-status', 'killed', 'update', 'ollama-pull', 'memory-changed', 'settings-changed',
 ];
 
@@ -61,6 +61,12 @@ contextBridge.exposeInMainWorld('jarvis', {
     minimize: () => invoke('win:minimize'),
     hide: () => invoke('win:hide'),
     maximize: () => invoke('win:maximize'),
+  },
+
+  telegram: {
+    pair: () => invoke('telegram:pair'),
+    unpair: () => invoke('telegram:unpair'),
+    test: () => invoke('telegram:test'),
   },
 
   phone: {

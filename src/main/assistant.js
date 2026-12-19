@@ -143,7 +143,7 @@ class Assistant extends EventEmitter {
     try {
       // Instant commands first (no AI, exactly what was said); everything else -> agent.
       const addr = this.settings.get('user.address') || 'sir';
-      const talking = this.voiceOn() && source !== 'phone' && (source === 'voice' || source === 'calendar' || this.settings.get('voice.speakInTextMode') !== false);
+      const talking = this.voiceOn() && source !== 'phone' && source !== 'telegram' && (source === 'voice' || source === 'calendar' || this.settings.get('voice.speakInTextMode') !== false);
       let spokeStart = false; let before = null;
       let reply = await fastpath.run(text, {
         tools: this.agent.tools, makeContext: this.agent.makeContext, signal, addr,
@@ -167,7 +167,7 @@ class Assistant extends EventEmitter {
       this.broadcast('transcript', { role: 'assistant', text: reply });
       entry.done(reply);
       this.busy = false;
-      const speakIt = this.voiceOn() && source !== 'phone' && (source === 'voice' || source === 'calendar' || this.settings.get('voice.speakInTextMode') !== false);
+      const speakIt = this.voiceOn() && source !== 'phone' && source !== 'telegram' && (source === 'voice' || source === 'calendar' || this.settings.get('voice.speakInTextMode') !== false);
       if (instant && spokeStart && /^Opening /.test(reply)) { this.setState('idle'); } // already said; "is open" follows
       else if (speakIt && source === 'voice' && chatty) {
         // Conversation: reply, then keep listening briefly so it flows like a normal chat.

@@ -389,6 +389,38 @@ class VoiceEngine:
         return {"ok": True}
 
     # ------------------------------------------------------------ speech
+    def render_voice_note(self, text):
+        """Speak text into an OGG/Opus file (a Telegram voice note) instead of the speakers."""
+        import os
+        import tempfile
+
+        import av
+
+        text = (text or "").strip()[:1500]
+        if not text:
+            raise ValueError("Nothing to say")
+        IMPORTS_READY.wait(180)
+        pcm, sr = [], 24000
+        for chunk, rate in self.tts.stream(text, lambda: False):
+            pcm.append(np.asarray(chunk, dtype=np.int16))
+            sr = rate
+        audio = np.concatenate(pcm) if pcm else np.zeros(sr // 2, dtype=np.int16)
+        fd, out = tempfile.mkstemp(prefix="jarvis-voice-", suffix=".ogg")
+        os.close(fd)
+        o = av.open(out, "w", format="ogg")
+        s = o.add_stream("libopus", rate=48000)
+        s.layout = "mono"
+        frame = av.AudioFrame.from_ndarray(audio.reshape(1, -1), format="s16", layout="mono")
+        frame.sample_rate = sr
+        rs = av.AudioResampler(format="s16", layout="mono", rate=48000)
+        for f in rs.resample(frame) + rs.resample(None):
+            for p in s.encode(f):
+                o.mux(p)
+        for p in s.encode(None):
+            o.mux(p)
+        o.close()
+        return {"path": out, "seconds": round(len(audio) / sr, 1)}
+
     def speak(self, text, listen_after=False, listen_reason="confirm"):
         text = (text or "").strip()
         if not text:
