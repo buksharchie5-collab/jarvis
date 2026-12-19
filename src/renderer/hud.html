@@ -263,7 +263,7 @@
           <div class="field"><label>Speech recognition</label>
             <select data-path="voice.stt.engine"><option value="local">Offline - faster-whisper</option><option value="groq">Cloud - Groq Whisper (needs Groq key)</option></select></div>
           <div class="field" data-show="voice.stt.engine=local"><label>Whisper model</label>
-            <select data-path="voice.stt.model"><option>tiny.en</option><option>base.en</option><option>small.en</option><option>medium.en</option><option>large-v3-turbo</option></select></div>
+            <select data-path="voice.stt.model"><option value="large-v3-turbo">large-v3-turbo (best, needs GPU)</option><option value="distil-large-v3">distil-large-v3 (very good)</option><option value="small.en">small.en (CPU friendly)</option><option value="base.en">base.en (fast)</option><option value="tiny.en">tiny.en (fastest, least accurate)</option></select></div>
           <div class="field" data-show="voice.stt.engine=local"><label>Whisper device</label>
             <select data-path="voice.stt.device"><option value="auto">Auto (GPU if available)</option><option value="cuda">NVIDIA GPU (CUDA)</option><option value="cpu">CPU</option></select></div>
           <div class="field"><label>Voice engine</label>

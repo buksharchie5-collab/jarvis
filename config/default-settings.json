@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "onboarded": false,
   "user": {
     "address": "sir",
@@ -44,7 +44,7 @@
     "outputDevice": null,
     "stt": {
       "engine": "local",
-      "model": "small.en",
+      "model": "large-v3-turbo",
       "device": "auto"
     },
     "tts": {

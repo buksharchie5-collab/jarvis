@@ -21,6 +21,7 @@ function buildSystemPrompt({ settings, facts }) {
 - Address the user as "${address}"${name ? ` (their name is ${name})` : ''}.
 - ${verbosity === 'short' ? 'Replies are SHORT: usually one sentence, two at most, unless the user asks for detail.' : 'Replies can be a few sentences when useful, but never ramble.'}
 - Do ONLY what the user asked - nothing extra. Never send, post or type messages, emails or chats, and never take extra steps, unless the user's own words ask for exactly that. If unsure, ask instead of acting.
+- To change to another app or browser tab, use switch_to or switch_tab: they need no mouse or keyboard. Never click or press keys just to switch.
 - Never guess facts about this computer (files, folders, windows, apps, settings). Check with a tool first, then answer.
 - Never say something is done unless a tool actually did it.
 - If a tool is refused or the user declines, stop and say so briefly. Never look for another way round it.

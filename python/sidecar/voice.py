@@ -41,6 +41,45 @@ def _device_index(value, output=False):
     return None
 
 
+def _input_candidates(value):
+    """Device indexes to try for a chosen microphone, best first.
+
+    Windows lists every mic once per audio API (MME, DirectSound, WASAPI, WDM-KS) and
+    only some copies accept 16 kHz mono, so try the ones that do, default API first.
+    """
+    if value is None or value == "":
+        return []
+    try:
+        return [int(value)]
+    except (TypeError, ValueError):
+        pass
+    want = str(value).lower()
+    devs = sd.query_devices()
+    try:
+        default_api = devs[sd.default.device[0]]["hostapi"]
+    except Exception:
+        default_api = None
+    apis = sd.query_hostapis()
+    order = {"MME": 1, "Windows DirectSound": 2, "Windows WASAPI": 3, "Windows WDM-KS": 4}
+    found = []
+    for i, d in enumerate(devs):
+        if d["max_input_channels"] <= 0:
+            continue
+        name = d["name"].lower()
+        # MME truncates names to 31 characters, so match either way round.
+        if want in name or (len(name) >= 20 and name in want):
+            rank = 0 if d["hostapi"] == default_api else order.get(apis[d["hostapi"]]["name"], 5)
+            found.append((rank, i))
+    out = []
+    for _r, i in sorted(found):
+        try:
+            sd.check_input_settings(device=i, samplerate=SR, channels=1, dtype="int16")
+            out.append(i)
+        except Exception:
+            continue
+    return out
+
+
 class VoiceEngine:
     def __init__(self):
         self.cfg = {}
@@ -65,6 +104,9 @@ class VoiceEngine:
         self._last_level = 0.0
         self._cooldown_until = 0.0
         self._level_hooks = []
+        self._peak_hist = []      # recent frame peaks, for automatic gain on quiet mics
+        self._last_frame_at = 0.0
+        self._wanted_input = None
         self.speak_gen = 0
         self._speak_thread = None
 
@@ -89,10 +131,7 @@ class VoiceEngine:
             self.wake = None
 
         if self.enabled:
-            try:
-                self._start_mic(_device_index(voice.get("inputDevice")))
-            except Exception as e:
-                rpc.emit("error", {"message": f"Microphone error: {e}. Check the input device in Settings > Voice."})
+            self._open_input(voice.get("inputDevice"))
         else:
             self._stop_mic()
         threading.Thread(target=self._warm, daemon=True, name="warm").start()
@@ -130,12 +169,58 @@ class VoiceEngine:
         self.stream = sd.InputStream(samplerate=SR, channels=1, dtype="int16", blocksize=FRAME, device=dev, callback=self._on_audio)
         self.stream.start()
         self.device = dev
+        self._last_frame_at = time.time()
+        self._peak_hist = []
         name = sd.query_devices(dev if dev is not None else sd.default.device[0])["name"]
         rpc.emit("status", {"mic": name})
         if not self.running:
             self.running = True
             self.loop_thread = threading.Thread(target=self._loop, daemon=True, name="voice-loop")
             self.loop_thread.start()
+
+    def _open_input(self, wanted):
+        """Open the chosen mic; if it fails or is missing, fall back to the system default."""
+        self._wanted_input = wanted
+        tried = _input_candidates(wanted)
+        last_err = None
+        for dev in tried:
+            try:
+                self._start_mic(dev)
+                return True
+            except Exception as e:
+                last_err = e
+        try:
+            self._start_mic(None)
+            if wanted:
+                rpc.emit("error", {"message": f"Couldn't use the microphone \"{wanted}\"{' (' + str(last_err) + ')' if last_err else ' (is it plugged in?)'}. Using the default microphone instead."})
+            return True
+        except Exception as e:
+            rpc.emit("error", {"message": f"Microphone error: {e}. Check Settings > Voice and Windows microphone privacy settings."})
+            return False
+
+    def _reopen_if_dead(self):
+        """Mic unplugged or the audio driver restarted: refresh the device list and reopen."""
+        if self.stream is None or not self.enabled or time.time() - self._last_frame_at < 3.0:
+            return
+        rpc.log("microphone stopped delivering audio - reopening")
+        self._stop_mic()
+        self.device = None
+        self._last_frame_at = time.time()
+        self._open_input(self._wanted_input)
+
+    def _gain(self, frame):
+        """Boost quiet microphones (webcam/laptop mics) so the wake word and speech-to-text hear them."""
+        peak = float(np.abs(frame).max()) if len(frame) else 0.0
+        self._peak_hist.append(peak)
+        if len(self._peak_hist) > 50:  # ~4 s
+            self._peak_hist.pop(0)
+        loud = sorted(self._peak_hist)[int(len(self._peak_hist) * 0.9)] if self._peak_hist else 0.0
+        if loud <= 0 or loud >= 6000:
+            return frame
+        g = min(6.0, 6000.0 / max(loud, 300.0))
+        if g <= 1.05:
+            return frame
+        return np.clip(frame.astype(np.float32) * g, -32768, 32767).astype(np.int16)
 
     def _stop_mic(self):
         if self.stream is not None:
@@ -160,7 +245,10 @@ class VoiceEngine:
             try:
                 frame = self.q.get(timeout=0.5)
             except queue.Empty:
+                self._reopen_if_dead()
                 continue
+            self._last_frame_at = time.time()
+            frame = self._gain(frame)
             rms = float(np.sqrt(np.mean(frame.astype(np.float32) ** 2)))
             level = min(1.0, rms / 4000.0)
             self._last_level = level
@@ -326,7 +414,7 @@ class VoiceEngine:
     def test_mic(self, seconds=3.0):
         temp = False
         if self.stream is None:
-            self._start_mic(_device_index(self.cfg.get("inputDevice")))
+            self._open_input(self.cfg.get("inputDevice"))
             temp = not self.enabled
         levels = []
         self._level_hooks.append(levels.append)

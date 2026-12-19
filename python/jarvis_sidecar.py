@@ -97,6 +97,8 @@ HANDLERS = {
     # ui automation
     "uia.find": _uia("find"),
     "uia.list": _uia("list_elements"),
+    "uia.switch_tab": _uia("switch_tab"),
+    "uia.list_tabs": lambda p: [{k: v for k, v in t.items() if k != "el"} for t in __import__("sidecar.uia", fromlist=["x"]).list_tabs(p)] if sys.platform == "win32" else [],
     # system
     "system.volume": system_ctl.volume,
     "system.brightness": system_ctl.brightness,

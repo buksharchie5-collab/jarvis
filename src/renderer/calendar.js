@@ -1,7 +1,8 @@
 'use strict';
-/* global J, $, toast */
+/* global toast */
 // Calendar tab + "Upcoming" HUD panel.
 (() => {
+  const J = window.jarvis;
   const DAY = 86400000;
   let view = new Date(); view.setDate(1);
   let selected = startOfDay(new Date());

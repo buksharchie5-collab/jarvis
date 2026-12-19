@@ -87,7 +87,8 @@ function boot() {
 
   // Blue ring around the screen whenever JARVIS takes control of mouse/keyboard/apps;
   // gone the moment the task ends or STOP is pressed.
-  const CONTROL_TOOLS = /^(mouse_click|mouse_move|scroll|type_text|press_keys|click_element|open_app|window_action|force_quit_app|spotify_play|launch_steam_game|media_control|open_url|open_path)$/;
+  // Only real mouse/keyboard control gets the ring; opening apps, switching windows/tabs don't.
+  const CONTROL_TOOLS = /^(mouse_click|mouse_move|scroll|type_text|press_keys|click_element)$/;
   agent.on('tool', (t) => { if (t.phase === 'start' && CONTROL_TOOLS.test(t.name) && settings.get('safety.controlOverlay') !== false) windows.showOverlay(); });
   assistant.on('state', (s) => { if (s === 'idle' || s === 'listening' || s === 'speaking') windows.hideOverlay(); });
   safety.on('kill', () => windows.hideOverlay());
@@ -144,7 +145,12 @@ function boot() {
   // Stats are read on demand only (system_stats); no background polling.
   scheduler.start();
   clip.start();
-  appIndex.build().catch((err) => console.error('[appIndex]', err.message));
+  appIndex.build().then((apps) => {
+    const names = [...new Set(apps.map((x) => x.name).filter((n) => n.length <= 24 && /^[A-Za-z0-9 .'+-]+$/.test(n)))];
+    const prefer = names.filter((n) => apps.some((x) => x.name === n && x.kind === 'steam')).concat(names);
+    assistant.vocab = [...new Set(prefer)].slice(0, 60);
+    assistant.configureSidecar();
+  }).catch((err) => console.error('[appIndex]', err.message));
   windows.createTray();
 
   const hidden = process.argv.includes('--hidden') || settings.get('system.startMinimized');

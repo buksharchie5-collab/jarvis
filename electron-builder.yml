@@ -29,7 +29,7 @@ asarUnpack:
 
 publish:
   provider: github
-  owner: YOUR_GITHUB_USER
+  owner: buksharchie5-collab
   repo: jarvis
   releaseType: release
 

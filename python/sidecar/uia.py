@@ -151,3 +151,78 @@ def list_elements(p):
     except Exception:
         title = ""
     return {"window": title, "elements": out}
+
+
+# ---------------------------------------------------------------- tab switching
+BROWSERS = {"chrome.exe", "msedge.exe", "firefox.exe", "brave.exe", "opera.exe", "opera_gx.exe", "vivaldi.exe", "arc.exe"}
+_TABITEM = 50019          # UIA_TabItemControlTypeId
+_CONTROLTYPE_PROP = 30003  # UIA_ControlTypePropertyId
+
+
+def _tab_score(query, name):
+    q = re.sub(r"\b(tab|the|my)\b", " ", query.lower()).strip()
+    n = (name or "").lower()
+    if not q or not n:
+        return 0.0
+    if q in n:
+        return 1.0 if n.startswith(q) else 0.9
+    words = [w for w in q.split() if len(w) > 1]
+    if words and all(w in n for w in words):
+        return 0.85
+    return difflib.SequenceMatcher(None, q, n[: max(len(q) + 10, 20)]).ratio() * 0.8
+
+
+def list_tabs(_p=None):
+    """Tabs in open browser windows (and the focused app), read via UI Automation."""
+    from .system_ctl import com_init
+    from . import windows_ctl
+
+    com_init()
+    iu = IUIA().iuia
+    cond = iu.CreatePropertyCondition(_CONTROLTYPE_PROP, _TABITEM)
+    fg = ctypes.windll.user32.GetForegroundWindow()
+    out = []
+    for hwnd, _title in windows_ctl._top_level():
+        app = windows_ctl._app_name(hwnd).lower()
+        if hwnd != fg and app not in BROWSERS:
+            continue
+        try:
+            arr = iu.ElementFromHandle(hwnd).FindAll(4, cond)  # TreeScope_Descendants
+        except Exception:
+            continue
+        for i in range(arr.Length):
+            el = arr.GetElement(i)
+            name = el.CurrentName or ""
+            if name:
+                out.append({"hwnd": hwnd, "app": app, "name": name, "el": el})
+    return out
+
+
+def switch_tab(p):
+    """Select a tab by name without moving the mouse or pressing keys."""
+    from pywinauto.uia_defines import get_elem_interface
+    from . import windows_ctl
+
+    query = (p.get("name") or "").strip()
+    if not query:
+        raise ValueError("Which tab?")
+    tabs = list_tabs()
+    if not tabs:
+        return {"error": "I can't see any browser tabs open."}
+    best = max(tabs, key=lambda t: _tab_score(query, t["name"]))
+    if _tab_score(query, best["name"]) < 0.55:
+        names = ", ".join(sorted({t["name"][:40] for t in tabs})[:8])
+        return {"error": f"No open tab matches \"{query}\". Open tabs: {names}"}
+    el = best["el"]
+    done = False
+    for pattern, method in (("SelectionItem", "Select"), ("Invoke", "Invoke"), ("LegacyIAccessible", "DoDefaultAction")):
+        try:
+            getattr(get_elem_interface(el, pattern), method)()
+            done = True
+            break
+        except Exception:
+            continue
+    if not done:
+        return {"error": f"Found the tab \"{best['name']}\" but couldn't select it."}
+    windows_ctl._force_foreground(best["hwnd"])
+    return {"switched": best["name"], "app": best["app"]}

@@ -91,7 +91,8 @@ class Assistant extends EventEmitter {
   configureSidecar() {
     if (!this.sidecar.ready) return;
     this.sidecar.request('configure', {
-      voice: this.settings.get('voice'),
+      // App and game names help speech recognition spell them right ("Roblox", "Warframe").
+      voice: { ...this.settings.get('voice'), vocab: (this.vocab || []).slice(0, 60) },
       failsafe: this.settings.get('safety.failsafe') !== false,
       keys: {
         groq: this.settings.getSecret('groqKey'),

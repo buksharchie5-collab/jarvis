@@ -62,7 +62,8 @@ const RULES = [
   [/^(?:close|quit|exit) (.+)$/i, (m) => ({ calls: [['window_action', { target: m[1], action: 'close' }]], say: `Closing ${m[1]}.` })],
   [/^(?:minimi[sz]e|hide) (.+)$/i, (m) => ({ calls: [['window_action', { target: m[1], action: 'minimize' }]], say: `Minimised ${m[1]}.` })],
   [/^(?:maximi[sz]e) (.+)$/i, (m) => ({ calls: [['window_action', { target: m[1], action: 'maximize' }]], say: `Maximised ${m[1]}.` })],
-  [/^(?:switch to|go to|show me|focus) (.+)$/i, (m) => ({ calls: [['window_action', { target: m[1], action: 'focus' }]], say: `Switched to ${m[1]}.` })],
+  [/^(?:switch|go|change|move)(?: over)? to (?:the |my )?(.+?) tab$|^(?:switch|change) tabs? to (?:the |my )?(.+)$|^(?:open|show) (?:the |my )?(.+?) tab$/i, (m) => ({ calls: [['switch_tab', { name: m[1] || m[2] || m[3] }]], say: null, kind: 'tab' })],
+  [/^(?:switch to|go to|show me|focus|bring up|back to|go back to) (?:the |my )?(.+)$/i, (m) => ({ calls: [['switch_to', { name: m[1] }]], say: null, kind: 'switch' })],
   // Apps (last: most generic). Single app only - "open X and do Y" goes to the agent.
   [/^(?:open|launch|start|run|load up|fire up) (?!.*\b(?:and|then)\b)(.+)$/i, (m) => ({ calls: [['open_app', { name: m[1].replace(/^(?:the |my )/i, '').replace(/ app$/i, '') }]], say: `Opening ${m[1].replace(/^(?:the |my )/i, '')}.` })],
   // Clock
@@ -113,6 +114,7 @@ async function run(text, { tools, makeContext, signal, addr = 'sir', onStart, on
     if (lastResult.launched) return `Opening ${lastResult.launched}.`;
   }
   if (plan.say == null && plan.calls[0] && plan.calls[0][0] === 'system_stats') return describeStats(lastResult);
+  if (plan.say == null && lastResult && lastResult.switched) return `Switched to ${String(lastResult.switched).replace(/ [-–|] (Google Chrome|Microsoft Edge|Mozilla Firefox|Brave|Opera)$/i, '')}.`;
   return plan.say;
 }
 

@@ -167,7 +167,7 @@
     clearTimeout(timers.get(el));
     timers.set(el, setTimeout(() => commit(el), ms));
   }
-  $('[data-path]').forEach((el) => {
+  $$('[data-path]').forEach((el) => {
     if (el.type === 'range') {
       const out = document.createElement('span'); out.className = 'range-val'; el.after(out);
       const show = () => { out.textContent = Number(el.value).toFixed(2).replace(/\.?0+$/, ''); };
@@ -266,14 +266,17 @@
   async function loadDevices() {
     const d = await J.voice.devices();
     if (d.error) { $('#voice-status').textContent = d.error; return; }
+    // A saved device that is unplugged stays visible (marked) instead of silently showing "System default".
     const opts = (list, current) => ['<option value="">System default</option>']
-      .concat(list.map((x) => `<option value="${esc(x.name)}" ${current === x.name ? 'selected' : ''}>${esc(x.name)}${x.default ? ' (default)' : ''}</option>`)).join('');
+      .concat(list.map((x) => `<option value="${esc(x.name)}" ${current === x.name ? 'selected' : ''}>${esc(x.name)}${x.default ? ' (default)' : ''}</option>`))
+      .concat(current && !list.some((x) => x.name === current) ? [`<option value="${esc(current)}" selected>${esc(current)} (not connected - using default)</option>`] : []).join('');
     $('#input-device').innerHTML = opts(d.inputs, settings.voice.inputDevice);
     $('#output-device').innerHTML = opts(d.outputs, settings.voice.outputDevice);
     const st = await J.voice.status();
     $('#voice-status').textContent = st.ready ? `online · ${JSON.stringify(st.info)}` : `offline (${st.status})`;
   }
-  $('#input-device').onchange = (e) => save('voice.inputDevice', e.target.value || null);
+  $('#input-device').onchange = async (e) => { await save('voice.inputDevice', e.target.value || null); toast('Microphone switched. Say "Hey Jarvis" to try it, or press Test mic.'); };
+  $('#input-device').addEventListener('pointerenter', loadDevices); // picks up newly plugged-in mics before the list opens
   $('#output-device').onchange = (e) => save('voice.outputDevice', e.target.value || null);
   $('#mic-test').onclick = async () => {
     $('#mic-result').textContent = 'Speak now for 3 seconds...';

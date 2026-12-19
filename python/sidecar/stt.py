@@ -68,6 +68,7 @@ class STT:
         changed = new != (self.engine, self.model_name, self.device_pref)
         self.engine, self.model_name, self.device_pref = new
         self.groq_key = (keys or {}).get("groq", "")
+        self.vocab = [str(v) for v in ((cfg or {}).get("vocab") or [])][:60]
         if changed:
             self.model = None
 
@@ -90,7 +91,9 @@ class STT:
                 rpc.log(f"CUDA whisper failed, falling back to CPU: {e}")
                 self.model = None
         if self.model is None:
-            self.model = WhisperModel(self.model_name, device="cpu", compute_type="int8", download_root=root)
+            # Large models are too slow without a GPU - use small.en on CPU.
+            name = "small.en" if re.search(r"large|turbo|medium", self.model_name) else self.model_name
+            self.model = WhisperModel(name, device="cpu", compute_type="int8", download_root=root)
             self.device = "cpu"
         rpc.emit("status", {"stt": f"faster-whisper {self.model_name} on {self.device}"})
 
@@ -102,13 +105,23 @@ class STT:
         else:
             self.load()
             audio = audio_int16.astype(np.float32) / 32768.0
+            audio = audio - float(np.mean(audio))          # remove DC offset
+            peak = float(np.max(np.abs(audio))) if audio.size else 0.0
+            if 0.003 < peak < 0.9:
+                audio = audio * (0.9 / peak)                # even out quiet / loud mics
+            vocab = getattr(self, "vocab", [])
+            gpu = str(self.device).startswith("cuda")
             segments, _info = self.model.transcribe(
                 audio,
                 language="en",
-                beam_size=1,
+                beam_size=3 if gpu else 1,
                 vad_filter=True,
+                vad_parameters={"min_silence_duration_ms": 300, "speech_pad_ms": 200},
                 condition_on_previous_text=False,
-                initial_prompt="Jarvis, open Spotify. Play my liked songs. Set a timer.",
+                without_timestamps=True,
+                initial_prompt="Jarvis, open Spotify. Play my liked songs. Switch to the YouTube tab. Set a timer. "
+                + (", ".join(vocab[:30]) + "." if vocab else ""),
+                hotwords=" ".join(["Jarvis"] + vocab[:40]) or None,
             )
             text = " ".join(s.text for s in segments)
         text = re.sub(r"\s+", " ", text).strip()
