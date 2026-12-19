@@ -267,17 +267,17 @@
           <div class="field" data-show="voice.stt.engine=local"><label>Whisper device</label>
             <select data-path="voice.stt.device"><option value="auto">Auto (GPU if available)</option><option value="cuda">NVIDIA GPU (CUDA)</option><option value="cpu">CPU</option></select></div>
           <div class="field"><label>Voice engine</label>
-            <select data-path="voice.tts.engine"><option value="piper">Piper (offline, light)</option><option value="kokoro">Kokoro (offline, high quality)</option><option value="elevenlabs">ElevenLabs (cloud)</option></select></div>
+            <select data-path="voice.tts.engine"><option value="piper">Piper (offline, light)</option><option value="kokoro">Kokoro (offline, natural - recommended)</option><option value="elevenlabs">ElevenLabs (cloud)</option></select></div>
           <div class="field" data-show="voice.tts.engine=piper"><label>Piper voice</label>
             <select data-path="voice.tts.piperVoice">
-              <option value="en_GB-alan-medium">Alan - British male (default)</option>
+              <option value="en_GB-alan-medium">Alan - British male</option>
               <option value="en_GB-northern_english_male-medium">Northern English male</option>
               <option value="en_GB-alba-medium">Alba - Scottish female</option>
               <option value="en_GB-jenny_dioco-medium">Jenny - British female</option>
               <option value="en_GB-cori-high">Cori - British female (high)</option>
             </select></div>
           <div class="field" data-show="voice.tts.engine=kokoro"><label>Kokoro voice</label>
-            <select data-path="voice.tts.kokoroVoice"><option value="bm_george">George - British male</option><option value="bm_lewis">Lewis - British male</option><option value="bm_daniel">Daniel - British male</option><option value="bf_emma">Emma - British female</option><option value="bf_isabella">Isabella - British female</option></select></div>
+            <select data-path="voice.tts.kokoroVoice"><option value="bm_fable">Fable - British male (default)</option><option value="bm_george">George - British male</option><option value="bm_lewis">Lewis - British male</option><option value="bm_daniel">Daniel - British male</option><option value="bf_emma">Emma - British female</option><option value="bf_isabella">Isabella - British female</option></select></div>
           <div data-show="voice.tts.engine=elevenlabs">
             <div class="field"><label>ElevenLabs API key</label><div class="row"><input type="password" data-secret="elevenlabsKey" /><button class="btn small" data-save-secret="elevenlabsKey">Save</button><span class="muted" data-secret-status="elevenlabsKey"></span></div></div>
             <div class="field"><label>ElevenLabs voice ID</label><input type="text" data-path="voice.tts.elevenVoiceId" /></div>

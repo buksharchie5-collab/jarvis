@@ -1,5 +1,5 @@
 {
-  "version": 4,
+  "version": 5,
   "onboarded": false,
   "user": {
     "address": "sir",
@@ -48,9 +48,9 @@
       "device": "auto"
     },
     "tts": {
-      "engine": "piper",
+      "engine": "kokoro",
       "piperVoice": "en_GB-alan-medium",
-      "kokoroVoice": "bm_george",
+      "kokoroVoice": "bm_fable",
       "elevenVoiceId": "JBFqnCBsd6RMkjVDRZzb",
       "rate": 1.0
     },

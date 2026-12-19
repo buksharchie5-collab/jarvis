@@ -24,7 +24,7 @@ PREROLL_FRAMES = 6  # 6 x 80 ms = about half a second kept from before the wake 
 
 def _preload_imports():
     t = time.time()
-    for mod in ("openwakeword.model", "faster_whisper", "piper"):
+    for mod in ("openwakeword.model", "faster_whisper", "piper", "kokoro_onnx"):
         try:
             __import__(mod)
         except Exception as e:  # noqa: BLE001

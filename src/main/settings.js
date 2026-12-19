@@ -59,6 +59,16 @@ class Settings extends EventEmitter {
         if (stored.ai && stored.ai.groq && stored.ai.groq.model === 'openai/gpt-oss-120b') stored.ai.groq.model = 'openai/gpt-oss-20b';
         this._migrated = true;
       }
+      if (stored && stored.version < 5) {
+        stored.version = 5;
+        // New natural voice: Kokoro "Fable" replaces the old default Piper voice.
+        const t = stored.voice && stored.voice.tts;
+        if (t && (t.engine || 'piper') === 'piper' && (t.piperVoice || 'en_GB-alan-medium') === 'en_GB-alan-medium') {
+          t.engine = 'kokoro';
+          t.kokoroVoice = 'bm_fable';
+        }
+        this._migrated = true;
+      }
     } catch (err) {
       // A corrupt file should not brick the app: keep a backup and start from defaults.
       try { fs.copyFileSync(this.file, this.file + '.corrupt.bak'); } catch { /* ignore */ }

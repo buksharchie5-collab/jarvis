@@ -20,7 +20,7 @@ if (-not (Test-Path $venvPy)) {
 
 if (Test-Path dist)  { Remove-Item -Recurse -Force dist }
 
-$collect = @('faster_whisper', 'ctranslate2', 'openwakeword', 'onnxruntime', 'piper', 'piper_tts', 'piper_phonemize', 'espeakng_loader',
+$collect = @('faster_whisper', 'ctranslate2', 'openwakeword', 'onnxruntime', 'piper', 'piper_tts', 'piper_phonemize', 'espeakng_loader', 'kokoro_onnx', 'phonemizer',
              'pywinauto', 'comtypes', 'pycaw', 'screen_brightness_control', 'pywinctl', 'webrtcvad')
 $pyiArgs = @('--noconfirm', '--onedir', '--console', '--name', 'jarvis-sidecar', '--paths', '.')
 foreach ($m in $collect) {

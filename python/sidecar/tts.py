@@ -152,17 +152,19 @@ class TTS:
 
     # ---------------- Kokoro
     def _load_kokoro(self):
+        # kokoro-onnx: the natural-sounding Kokoro voices on onnxruntime (no PyTorch),
+        # ~120 MB of model files downloaded on first use.
         if self._kokoro is None:
-            from kokoro import KPipeline
+            from kokoro_onnx import Kokoro
 
-            self._kokoro = KPipeline(lang_code="b")  # British English
+            onnx, voices = models.kokoro_files()
+            self._kokoro = Kokoro(onnx, voices)
         return self._kokoro
 
     def _kokoro_chunks(self, sentence):
-        pipe = self._load_kokoro()
-        for _gs, _ps, audio in pipe(sentence, voice=self.kokoro_voice, speed=self.rate):
-            a = audio.numpy() if hasattr(audio, "numpy") else np.asarray(audio)
-            yield (np.clip(a, -1, 1) * 32767).astype(np.int16), 24000
+        k = self._load_kokoro()
+        audio, sr = k.create(sentence, voice=self.kokoro_voice, speed=max(0.5, min(2.0, self.rate)), lang="en-gb")
+        yield (np.clip(audio, -1, 1) * 32767).astype(np.int16), sr
 
     # ---------------- ElevenLabs
     def _eleven_chunks(self, sentence, stop_flag):

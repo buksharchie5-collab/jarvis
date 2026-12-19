@@ -62,6 +62,16 @@ def piper_voice(voice):
     return onnx, cfg
 
 
+KOKORO_BASE = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0"
+
+
+def kokoro_files():
+    """(model_path, voices_path) for kokoro-onnx, downloading if needed."""
+    onnx = download(f"{KOKORO_BASE}/kokoro-v1.0.int8.onnx", path("kokoro", "kokoro-v1.0.int8.onnx"), "Kokoro voice model")
+    voices = download(f"{KOKORO_BASE}/voices-v1.0.bin", path("kokoro", "voices-v1.0.bin"), "Kokoro voices")
+    return onnx, voices
+
+
 def wakeword_models(model_name):
     """Return (wakeword_path, melspec_path, embedding_path)."""
     mel = download(f"{OWW_BASE}/melspectrogram.onnx", path("openwakeword", "melspectrogram.onnx"), "wake word features")

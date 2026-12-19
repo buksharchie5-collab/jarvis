@@ -1,3 +1,2 @@
-# Optional: Kokoro offline TTS (higher quality, heavier - pulls in PyTorch, ~2 GB).
-kokoro>=0.9.4
-soundfile>=0.12
+# Optional natural voices (Kokoro) on onnxruntime - no PyTorch needed.
+kokoro-onnx>=0.4

@@ -11,7 +11,7 @@ fi
 
 rm -rf build dist
 ARGS=(--noconfirm --onedir --console --name jarvis-sidecar --paths .)
-for m in faster_whisper ctranslate2 openwakeword onnxruntime piper piper_tts piper_phonemize espeakng_loader pywinctl webrtcvad; do
+for m in faster_whisper ctranslate2 openwakeword onnxruntime piper piper_tts piper_phonemize espeakng_loader kokoro_onnx phonemizer pywinctl webrtcvad; do
   if .venv/bin/python -c "import importlib.util,sys; sys.exit(0 if importlib.util.find_spec('$m') else 1)"; then
     ARGS+=(--collect-all "$m")
   fi
