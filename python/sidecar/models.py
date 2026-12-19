@@ -1,5 +1,6 @@
 """Model locations and downloads (Piper voices, wake word models, Whisper cache)."""
 import os
+import threading
 import tempfile
 
 import requests
@@ -18,8 +19,22 @@ def path(*parts):
     return p
 
 
+_locks = {}
+_locks_guard = threading.Lock()
+
+
 def download(url, dest, name=None):
-    """Download url to dest atomically, emitting progress events."""
+    """Download url to dest atomically, emitting progress events. Callers asking for the
+    same file at the same time wait for one download instead of each fetching it."""
+    if os.path.exists(dest) and os.path.getsize(dest) > 0:
+        return dest
+    with _locks_guard:
+        lock = _locks.setdefault(dest, threading.Lock())
+    with lock:
+        return _download(url, dest, name)
+
+
+def _download(url, dest, name=None):
     if os.path.exists(dest) and os.path.getsize(dest) > 0:
         return dest
     name = name or os.path.basename(dest)

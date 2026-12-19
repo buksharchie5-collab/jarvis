@@ -102,6 +102,7 @@ class TTS:
         self._piper = None
         self._piper_loaded = None
         self._kokoro = None
+        self._load_lock = threading.Lock()
 
     def configure(self, cfg, keys):
         t = (cfg or {}).get("tts", {})
@@ -154,6 +155,10 @@ class TTS:
     def _load_kokoro(self):
         # kokoro-onnx: the natural-sounding Kokoro voices on onnxruntime (no PyTorch),
         # ~120 MB of model files downloaded on first use.
+        with self._load_lock:
+            return self._load_kokoro_locked()
+
+    def _load_kokoro_locked(self):
         if self._kokoro is None:
             from kokoro_onnx import Kokoro
 
