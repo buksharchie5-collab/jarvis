@@ -90,6 +90,13 @@
     "enabled": false,
     "chatId": null,
     "voiceNotes": true,
-    "remindersToTelegram": true
+    "remindersToTelegram": true,
+    "leadMinutes": [
+      60,
+      30
+    ],
+    "morningSummary": true,
+    "morningTime": "08:00",
+    "lastMorning": ""
   }
 }

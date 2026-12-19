@@ -22,6 +22,7 @@ const { Stats } = require('./services/stats');
 const { Scheduler } = require('./services/scheduler');
 const { Phone } = require('./services/phone');
 const { Telegram } = require('./services/telegram');
+const { PhoneReminders } = require('./services/phoneReminders');
 const { ClipboardWatcher } = require('./services/clipboard');
 const { registerIpc } = require('./ipc');
 const { initUpdater } = require('./updater');
@@ -139,6 +140,10 @@ function boot() {
     assistant.speak(r.kind === 'timer' ? `${addr}, ${r.text}.` : `A reminder, ${addr}: ${r.text}.`);
     phoneAlert(r.kind === 'timer' ? `Timer: ${r.text}` : `Reminder: ${r.text}`);
   });
+
+  // Phone heads-ups: 1 hour and 30 minutes before each calendar event, plus a morning summary.
+  core.phoneReminders = new PhoneReminders({ store, settings, send: phoneAlert });
+  core.phoneReminders.start();
 
   // Calendar: at the event time, say it and/or carry out its command.
   scheduler.on('calendar-changed', () => broadcast('calendar'));
