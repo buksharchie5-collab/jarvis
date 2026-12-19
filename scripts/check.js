@@ -67,7 +67,7 @@ for (const f of fs.readdirSync(toolsDir).filter((x) => x.endsWith('.js') && x !=
 console.log(`  ${names.size} tools total`);
 
 console.log('Guarded tools (must require confirmation)');
-const mustGuard = ['delete_file', 'force_quit_app', 'forget_fact', 'delete_note', 'delete_calendar_event'];
+const mustGuard = ['delete_file', 'force_quit_app', 'forget_fact', 'delete_note', 'delete_calendar_event', 'shutdown_pc'];
 const all = fs.readdirSync(toolsDir).filter((x) => x.endsWith('.js') && x !== 'index.js' && !x.startsWith('_'))
   .flatMap((f) => { const m = require(path.join(toolsDir, f)); return Array.isArray(m) ? m : [m]; });
 for (const n of mustGuard) {

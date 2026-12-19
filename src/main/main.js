@@ -130,6 +130,8 @@ function boot() {
   agent.on('tool', (t) => { if (t.phase === 'start' && CONTROL_TOOLS.test(t.name) && settings.get('safety.controlOverlay') !== false) windows.showOverlay(); });
   assistant.on('state', (s) => { if (s === 'idle' || s === 'listening' || s === 'speaking') windows.hideOverlay(); });
   safety.on('kill', () => windows.hideOverlay());
+  // STOP / Ctrl+Alt+J / "stop" also cancels a shutdown countdown.
+  safety.on('kill', () => { require('./services/power').cancel().then((was) => { if (was) { activity.log('safety', 'Shutdown cancelled', 'ok'); broadcast('toast', { level: 'info', text: 'Shutdown cancelled.' }); } }); });
   scheduler.on('fire', (r) => {
     const addr = settings.get('user.address') || 'sir';
     broadcast('toast', { level: 'info', text: `${r.kind === 'timer' ? 'Timer' : 'Reminder'}: ${r.text}` });

@@ -23,8 +23,12 @@ function clean(text) {
 // Each rule: regex -> list of [tool, args] calls, plus the spoken reply.
 const RULES = [
   // Things JARVIS is never allowed to do: answer straight away, no AI, no tools.
-  [/^(?:shut ?down|power (?:off|down)|restart|reboot|hibernate|sleep|log ?(?:off|out)|sign ?(?:off|out)|lock)(?: (?:the |my )?(?:pc|computer|laptop|system|windows|screen|machine|device))?(?: now)?$|\b(?:turn off|shut ?down|restart|reboot|lock|power (?:off|down)) (?:the |my )?(?:pc|computer|laptop|system|windows|screen|machine)\b|\bput (?:the |my )?(?:pc|computer|laptop) to sleep\b/i,
-    () => ({ calls: [], say: "I'm not permitted to shut down, restart, sleep, lock or sign out of the computer. You'll have to do that one yourself." })],
+  // Shutting down is the one power action allowed: it asks YES first, then counts down 60 s.
+  [/^(?:shut ?down|power (?:off|down)|turn off|switch off)(?: (?:the |my )?(?:pc|computer|laptop|system|machine))?(?: now| please)*$|^(?:please )?(?:turn|switch|shut|power) (?:off|down) (?:the |my )?(?:pc|computer|laptop|machine)(?: now| please)*$|^(?:please )?(?:turn|switch) (?:the |my )?(?:pc|computer|laptop|machine) off(?: now| please)*$|^(?:please )?shut (?:the |my )?(?:pc|computer|laptop|machine) down(?: now| please)*$/i,
+    () => ({ calls: [['shutdown_pc', {}]], say: null })],
+  // Everything else power-related stays forbidden.
+  [/^(?:restart|reboot|hibernate|sleep|log ?(?:off|out)|sign ?(?:off|out)|lock)(?: (?:the |my )?(?:pc|computer|laptop|system|windows|screen|machine|device))?(?: now)?$|\b(?:restart|reboot|lock|log ?(?:off|out)|sign ?(?:off|out)) (?:the |my |of )?(?:pc|computer|laptop|system|windows|screen|machine)\b|\bput (?:the |my )?(?:pc|computer|laptop) to sleep\b/i,
+    () => ({ calls: [], say: "I'm only permitted to shut the computer down, not restart, sleep, lock or sign out. You'll have to do that one yourself." })],
   [/\b(command prompt|cmd|powershell|terminal|regedit|registry|control panel|task manager|system settings|windows settings|group policy)\b/i,
     () => ({ calls: [], say: "I'm not permitted to use system tools like that, so I've left it alone." })],
   // Stats
@@ -113,6 +117,7 @@ async function run(text, { tools, makeContext, signal, addr = 'sir', onStart, on
     if (lastResult.alreadyOpen && lastResult.focused) return `${lastResult.focused} is already open - brought it to the front.`;
     if (lastResult.launched) return `Opening ${lastResult.launched}.`;
   }
+  if (plan.calls[0] && plan.calls[0][0] === 'shutdown_pc') return `Shutting down in ${lastResult.shuttingDownInSeconds || 60} seconds, ${addr}. Say stop or press STOP to cancel.`;
   if (plan.say == null && plan.calls[0] && plan.calls[0][0] === 'system_stats') return describeStats(lastResult);
   if (plan.say == null && lastResult && lastResult.switched) return `Switched to ${String(lastResult.switched).replace(/ [-–|] (Google Chrome|Microsoft Edge|Mozilla Firefox|Brave|Opera)$/i, '')}.`;
   return plan.say;
