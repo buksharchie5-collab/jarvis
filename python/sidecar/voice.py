@@ -15,6 +15,25 @@ from .stt import STT
 from .tts import TTS, Player
 from .wake import WakeWord
 
+# Heavy libraries (openwakeword -> scikit-learn/scipy, faster-whisper -> PyAV, pywinauto)
+# deadlock if two threads import them at the same time. Import them once, in order, on a
+# single thread; everything that needs them waits for this.
+IMPORTS_READY = threading.Event()
+
+
+def _preload_imports():
+    t = time.time()
+    for mod in ("openwakeword.model", "faster_whisper", "piper"):
+        try:
+            __import__(mod)
+        except Exception as e:  # noqa: BLE001
+            rpc.log(f"preload {mod}: {e}")
+    IMPORTS_READY.set()
+    rpc.log(f"voice libraries loaded in {time.time() - t:.1f}s")
+
+
+threading.Thread(target=_preload_imports, daemon=True, name="preload").start()
+
 SR = 16000
 FRAME = 1280  # 80 ms - what openWakeWord expects
 SUB = 320     # 20 ms - what webrtcvad expects
@@ -143,6 +162,7 @@ class VoiceEngine:
         self._wake_loading = True
 
         def run():
+            IMPORTS_READY.wait(180)
             try:
                 self.wake = WakeWord(name, th).load()
                 rpc.emit("status", {"wake": f"listening for '{name}'"})
@@ -155,6 +175,7 @@ class VoiceEngine:
         threading.Thread(target=run, daemon=True, name="wake-load").start()
 
     def _warm(self):
+        IMPORTS_READY.wait(180)
         self.tts.warm()
         try:
             self.stt.load()

@@ -8,14 +8,32 @@ mouse & keyboard (pyautogui with FAILSAFE), screenshots (mss), window control
 Protocol: newline-delimited JSON on stdin/stdout (see src/main/sidecar.js).
 stdout is reserved for the protocol - all logging goes to stderr.
 """
+import os
 import sys
 
-# Reserve the real stdout for the protocol before anything else can print to it.
-_PROTO = sys.stdout
+
+def _take_pipe(fd, mode):
+    """Move a protocol pipe off its standard slot (0/1) and put NUL there instead.
+
+    On Windows a blocking read on the stdin pipe stalls every other thread that touches
+    fd 0 - and native libraries (scipy's Fortran runtime, loaded by the wake word and
+    speech models) check fd 0/1 while they load. That froze voice start-up until the
+    next command happened to arrive. Keeping the pipes on private descriptors avoids it.
+    """
+    private = os.dup(fd)
+    nul = os.open(os.devnull, os.O_RDONLY if fd == 0 else os.O_WRONLY)
+    os.dup2(nul, fd)
+    os.close(nul)
+    return os.fdopen(private, mode, encoding="utf-8", errors="replace", buffering=1 if "w" in mode else -1)
+
+
+# Reserve the real pipes for the protocol before anything else can touch them.
+_PROTO_IN = _take_pipe(0, "r")
+_PROTO = _take_pipe(1, "w")
+sys.stdin = open(os.devnull, encoding="utf-8")
 sys.stdout = sys.stderr
 
 import json  # noqa: E402
-import os  # noqa: E402
 import threading  # noqa: E402
 import traceback  # noqa: E402
 from concurrent.futures import ThreadPoolExecutor  # noqa: E402
@@ -145,6 +163,9 @@ def main():
         # pywinauto/comtypes take several seconds to import the first time; do it
         # now so the first password-field check before typing is instant.
         def _warm():
+            from sidecar.voice import IMPORTS_READY
+
+            IMPORTS_READY.wait(180)  # never import pywinauto alongside the voice libraries
             try:
                 from sidecar import uia  # noqa: F401
 
@@ -153,7 +174,7 @@ def main():
                 rpc.log(f"uia warm-up: {e}")
 
         pool.submit(_warm)
-    for line in sys.stdin:
+    for line in _PROTO_IN:
         line = line.strip()
         if not line:
             continue
