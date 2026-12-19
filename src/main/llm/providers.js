@@ -99,6 +99,17 @@ class Providers {
       const cfg = ai[ai.byokProvider] || {};
       client = new ChatClient({ name: p.name, baseUrl: p.baseUrl, apiKey, headers: p.headers, model: cfg.model, visionModel: cfg.visionModel, temperature: ai.temperature });
       client.pickModel = (kind, failed) => this.pickReplacement(ai.byokProvider, p, apiKey, kind, failed);
+      // When the cloud provider's free allowance runs out, carry on with Ollama on this PC.
+      if (ai.local && ai.local.model && ai.localBackup !== false) {
+        client.backup = new ChatClient({
+          name: 'Ollama',
+          baseUrl: `${ai.local.baseUrl.replace(/\/+$/, '')}/v1`,
+          apiKey: 'ollama',
+          model: ai.local.model,
+          temperature: ai.temperature,
+          timeoutMs: 300000,
+        });
+      }
     } else if (ai.mode === 'hosted') {
       if (!this.settings.getSecret('hostedToken')) await this.registerHosted();
       client = new ChatClient({

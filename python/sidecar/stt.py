@@ -53,6 +53,32 @@ def _wav_bytes(audio_int16, sr=16000):
     return buf.getvalue()
 
 
+def _norm(t):
+    return re.sub(r"[^a-z0-9 ]", "", t.lower()).strip()
+
+
+def dedupe(text):
+    """Whisper sometimes stutters: "Weather in Manchester. Weather in Manchester" or
+    "Ravis. Ravis. Ravis. Ravis in Manchester". Keep one copy of anything repeated."""
+    if not text:
+        return text
+    # 1. The same word three or more times in a row -> once.
+    text = re.sub(r"\b(\w+)(?:[,.!?]?\s+\1\b){2,}", r"\1", text, flags=re.I)
+    # 2. Repeated sentences -> once.
+    parts = re.split(r"(?<=[.!?])\s+", text)
+    out = []
+    for p in parts:
+        if out and _norm(p) and _norm(p) == _norm(out[-1]):
+            continue
+        out.append(p)
+    text = " ".join(out)
+    # 3. The whole phrase said twice without punctuation between ("open steam open steam").
+    words = text.split()
+    n = len(words)
+    if n >= 4 and n % 2 == 0 and _norm(" ".join(words[: n // 2])) == _norm(" ".join(words[n // 2:])):
+        text = " ".join(words[: n // 2])
+    return text.strip()
+
 class STT:
     def __init__(self):
         self.engine = "local"
@@ -124,7 +150,7 @@ class STT:
                 hotwords=" ".join(["Jarvis"] + vocab[:40]) or None,
             )
             text = " ".join(s.text for s in segments)
-        text = re.sub(r"\s+", " ", text).strip()
+        text = dedupe(re.sub(r"\s+", " ", text).strip())
         if text.lower().strip(" .!?") in {h.strip(" .!?") for h in HALLUCINATIONS}:
             return ""
         return text

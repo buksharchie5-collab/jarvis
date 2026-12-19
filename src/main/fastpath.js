@@ -13,7 +13,7 @@ function clean(text) {
   return String(text || '')
     .trim()
     // Wake-word leftovers and fillers, incl. common mishearings of "Jarvis" ("this", "travis").
-    .replace(/^(?:(?:hey|ok|okay|so|um+|uh+|erm|right|and|yeah|well)[,.]?\s+)*(?:(?:jarvis|vis|this|travis|davis|jervis|service)[,!.]?\s+)?/i, '')
+    .replace(/^(?:(?:hey|ok|okay|so|um+|uh+|erm|right|and|yeah|well)[,.]?\s+)*(?:(?:jarvis|javis|ravis|vis|this|travis|davis|jervis|service)[,!.]?\s+)?/i, '')
     .replace(/^(can you|could you|would you|will you|please|i want you to|i'd like you to)\s+/i, '')
     .replace(/\s+(please|for me|thanks|thank you)[.!?]*$/i, '')
     .replace(/[.!?]+$/, '')

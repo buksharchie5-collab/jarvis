@@ -52,6 +52,13 @@ class Settings extends EventEmitter {
         if (stored.voice && stored.voice.stt && ['tiny.en', 'base.en', 'small.en'].includes(stored.voice.stt.model)) stored.voice.stt.model = 'large-v3-turbo';
         this._migrated = true;
       }
+      if (stored && stored.version < 4) {
+        stored.version = 4;
+        // Groq's free tier allows only 100 requests a day on gpt-oss-120b; gpt-oss-20b is
+        // faster and allows far more. 120b stays as a fallback.
+        if (stored.ai && stored.ai.groq && stored.ai.groq.model === 'openai/gpt-oss-120b') stored.ai.groq.model = 'openai/gpt-oss-20b';
+        this._migrated = true;
+      }
     } catch (err) {
       // A corrupt file should not brick the app: keep a backup and start from defaults.
       try { fs.copyFileSync(this.file, this.file + '.corrupt.bak'); } catch { /* ignore */ }

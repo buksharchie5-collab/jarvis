@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "onboarded": false,
   "user": {
     "address": "sir",
@@ -15,7 +15,7 @@
       "visionModel": "qwen2.5vl:7b"
     },
     "groq": {
-      "model": "openai/gpt-oss-120b",
+      "model": "openai/gpt-oss-20b",
       "visionModel": "meta-llama/llama-4-scout-17b-16e-instruct"
     },
     "gemini": {

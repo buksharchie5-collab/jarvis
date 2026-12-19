@@ -4,6 +4,18 @@
 // Supports native tool calling, and automatically falls back to "prompted" tool calling
 // (the model emits <tool_call>{...}</tool_call>) for local models without tool support.
 
+// Models that hit a usage limit, and until when (shared by every client in the app).
+const LIMITED = new Map();
+const GROQ_FALLBACKS = ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'];
+
+function limitWaitMs(body, header) {
+  const m = /try again in (?:(\d+)h)?(?:(\d+)m)?(?:([\d.]+)s)?/i.exec(body || '');
+  if (m && (m[1] || m[2] || m[3])) return ((+m[1] || 0) * 3600 + (+m[2] || 0) * 60 + (+m[3] || 0)) * 1000;
+  if (header > 0) return header * 1000;
+  return 15 * 60 * 1000;
+}
+const isLimited = (model) => (LIMITED.get(model) || 0) > Date.now();
+
 const RETRYABLE = new Set([408, 409, 425, 429, 500, 502, 503, 504]);
 
 function sleep(ms, signal) {
@@ -130,6 +142,14 @@ class ChatClient {
       const err = new Error(`${this.name} ${res.status}: ${String(message).slice(0, 400)}`);
       err.status = res.status;
       err.body = String(message);
+      // Out of quota (e.g. Groq free tier: 100 requests a day on gpt-oss-120b): retrying
+      // just hangs for ages. Fail at once so chat() can switch to another model.
+      const waitHeader = Number(res.headers.get('retry-after'));
+      if (res.status === 429 && (/per day|RPD|TPD|quota|try again in \d+m/i.test(err.body) || waitHeader > 20)) {
+        err.limited = true;
+        err.waitMs = limitWaitMs(err.body, waitHeader);
+        throw err;
+      }
       if (!RETRYABLE.has(res.status)) throw err;
       lastErr = err;
       const retryAfter = Number(res.headers.get('retry-after'));
@@ -144,8 +164,14 @@ class ChatClient {
    */
   async chat({ messages, tools = [], signal, model, temperature, maxTokens = 1024 }) {
     const useNative = tools.length && this.nativeTools;
+    let useModel = model || this.model;
+    if (isLimited(useModel)) {
+      const alt = this.fallbackFor(useModel);
+      if (alt) useModel = alt;
+      else if (this.backup) return this.backup.chat({ messages, tools, signal, temperature, maxTokens });
+    }
     const body = {
-      model: model || this.model,
+      model: useModel,
       messages: useNative || !tools.length ? messages : toPromptedMessages(messages, tools),
       temperature: temperature ?? this.temperature,
       max_tokens: maxTokens,
@@ -158,6 +184,21 @@ class ChatClient {
     try {
       data = await this._post('/chat/completions', body, signal);
     } catch (err) {
+      // Usage limit hit: remember it and carry on straight away with the next model.
+      if (err.limited) {
+        LIMITED.set(body.model, Date.now() + err.waitMs);
+        const next = this.fallbackFor(body.model);
+        if (next) return this.chat({ messages, tools, signal, model: next, temperature, maxTokens });
+        if (this.backup) {
+          try {
+            return await this.backup.chat({ messages, tools, signal, temperature, maxTokens });
+          } catch (e) {
+            if (signal?.aborted) throw e;
+            /* Ollama not running or model missing: fall through to the clear message below */
+          }
+        }
+        throw new Error(`${this.name}'s free usage limit is used up for now. Try again later, or add another provider's key in Settings > AI.`);
+      }
       // Model does not support tools -> switch to prompted mode permanently for this client.
       // Model retired / not available on this key -> ask the provider what exists and switch.
       if (isMissingModel(err) && this.pickModel && !this._repicked) {
@@ -200,6 +241,12 @@ class ChatClient {
     if (!tools.length) return { content, toolCalls: [] };
     const parsed = parsePromptedToolCalls(content);
     return { content: parsed.content, toolCalls: parsed.calls };
+  }
+
+  /** The next model on this provider that is not over its usage limit (Groq only). */
+  fallbackFor(current) {
+    if (!/groq/i.test(this.baseUrl)) return null;
+    return GROQ_FALLBACKS.find((m) => m !== current && !isLimited(m)) || null;
   }
 
   /** Ask the vision model about an image. Returns plain text. */
