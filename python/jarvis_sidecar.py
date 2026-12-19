@@ -93,6 +93,7 @@ HANDLERS = {
     "tts.render": lambda p: voice.render_voice_note(p.get("text", "")),
     "voice.listen": lambda p: voice.listen(p.get("reason", "ptt")),
     "voice.cancel": lambda p: voice.cancel_listen(),
+    "voice.commit": lambda p: voice.commit(p.get("text", ""), p.get("capture")),
     "voice.devices": lambda p: voice.devices(),
     "voice.test_mic": lambda p: voice.test_mic(float(p.get("seconds", 3))),
     "voice.status": lambda p: voice.status(),
@@ -124,7 +125,7 @@ HANDLERS = {
 }
 
 # Handled on the reader thread so they can never be stuck behind slow work.
-IMMEDIATE = {"stop_all", "tts.stop", "voice.cancel", "ping", "shutdown"}
+IMMEDIATE = {"stop_all", "tts.stop", "voice.cancel", "voice.commit", "ping", "shutdown"}
 
 pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="rpc")
 

@@ -27,7 +27,10 @@ class Assistant extends EventEmitter {
     });
     sc.on('event:listening', () => this.setState('listening'));
     sc.on('event:listen_end', (d) => { if (!d.got_speech && !this.busy) this.setState('idle'); });
-    sc.on('event:partial', (d) => this.broadcast('transcript', { role: 'user', text: d.text, partial: true }));
+    sc.on('event:partial', (d) => {
+      this.broadcast('transcript', { role: 'user', text: d.text, partial: true });
+      this.earlyCommit(d);
+    });
     sc.on('event:transcript', (d) => {
       const text = (d.text || '').trim();
       const isPlaceholder = text.startsWith('(');
@@ -113,6 +116,25 @@ class Assistant extends EventEmitter {
   }
 
   /** Entry point for everything the user says or types. */
+  /**
+   * Noisy room: the recording may not stop by itself. If two partial transcripts in a row
+   * read as the same simple instant command (e.g. "open Spotify"), act on it now.
+   * Never for a shutdown or while a YES/NO question is pending.
+   */
+  earlyCommit(d) {
+    const text = String(d.text || '').trim();
+    if (!text || d.reason === 'confirm' || this.safety.hasPendingConfirmation()) { this._partial = null; return; }
+    const plan = fastpath.match(text);
+    const key = plan && plan.calls.length && !plan.calls.some(([n]) => n === 'shutdown_pc') ? fastpath.clean(fastpath.commandPart(text)).toLowerCase() : null;
+    if (!key) { this._partial = null; return; }
+    if (this._partial && this._partial.key === key && this._partial.capture === d.capture) {
+      this._partial = null;
+      this.sidecar.request('voice.commit', { text, capture: d.capture }, { timeout: 3000 }).catch(() => {});
+    } else {
+      this._partial = { key, capture: d.capture };
+    }
+  }
+
   async handleUtterance(text, source) {
     this.lastSource = source;
     // 1. A pending confirmation consumes the reply - and only a clear "yes" approves it.

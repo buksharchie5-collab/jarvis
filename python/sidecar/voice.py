@@ -116,7 +116,7 @@ class VoiceEngine:
         self.device = None
         self.running = False
         self.loop_thread = None
-        self.vad = webrtcvad.Vad(2) if webrtcvad else None
+        self.vad = webrtcvad.Vad(3) if webrtcvad else None   # 3 = least fooled by music, games and other voices
         self.capturing = False
         self.capture_reason = None
         self._cap = []
@@ -318,6 +318,9 @@ class VoiceEngine:
         self._cap = []
         self._speech_ms = self._silence_ms = self._elapsed_ms = 0
         self._started = False
+        self._partial_at = 0
+        self._partial_busy = False
+        self._capture_id = getattr(self, "_capture_id", 0) + 1
         self.capture_reason = reason
         self.capturing = True
         rpc.emit("listening", {"reason": reason})
@@ -346,8 +349,48 @@ class VoiceEngine:
             self._finish(True)
         elif not self._started and self._elapsed_ms >= no_speech_limit:
             self._finish(False)
-        elif self._elapsed_ms >= 20000:
+        elif self._elapsed_ms >= 12000:
             self._finish(self._started)
+        elif self._started and self.capture_reason != "confirm":
+            self._maybe_partial()
+
+    # Live partial transcripts while you are still talking (GPU only). In a noisy room the
+    # recording may not end by itself, so JARVIS reads along: once what you said is a
+    # simple command that stays the same for a moment, it acts without waiting for silence.
+    def _maybe_partial(self):
+        if self._partial_busy or self._elapsed_ms - self._partial_at < 800 or self._elapsed_ms < 1200:
+            return
+        if not str(getattr(self.stt, "device", "")).startswith("cuda"):
+            return
+        self._partial_at = self._elapsed_ms
+        self._partial_busy = True
+        audio = np.concatenate(self._cap)
+        cid, reason = self._capture_id, self.capture_reason
+
+        def run():
+            try:
+                text = self.stt.transcribe(audio, quick=True)
+                if text and self.capturing and cid == self._capture_id:
+                    rpc.emit("partial", {"text": text, "reason": reason, "capture": cid})
+            except Exception:
+                pass
+            finally:
+                self._partial_busy = False
+
+        threading.Thread(target=run, daemon=True, name="stt-partial").start()
+
+    def commit(self, text, capture=None):
+        """Main process recognised a complete command in a partial: stop recording and use it."""
+        if not self.capturing or (capture is not None and capture != self._capture_id):
+            return {"ok": False}
+        self.capturing = False
+        reason = self.capture_reason
+        self._cap = []
+        if self.wake:
+            self.wake.reset()
+        rpc.emit("listen_end", {"got_speech": True, "reason": reason})
+        rpc.emit("transcript", {"text": text, "reason": reason, "early": True})
+        return {"ok": True}
 
     def _finish(self, got_speech):
         self.capturing = False

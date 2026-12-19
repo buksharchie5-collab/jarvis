@@ -75,8 +75,29 @@ const RULES = [
   [/^what(?:'s| is) (?:the date|today's date)$|^what day is it$/i, () => ({ calls: [], say: `It's ${new Date().toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'long' })}.` })],
 ];
 
+/**
+ * Background chatter often comes before the command ("I'll see you all of this. Open Spotify.").
+ * If the whole thing isn't a command, use only its last sentence, or a short "open X" at its
+ * very end - and never when that part is negated ("don't open Spotify").
+ */
+function commandPart(text) {
+  const s = String(text || '').trim();
+  if (matchExact(s)) return s;
+  const sentences = s.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const last = sentences[sentences.length - 1] || '';
+  if (sentences.length > 1 && matchExact(last)) return last;
+  const tail = /\b((?:open|launch|start|load up|fire up) [\w'&+ -]{2,30}?)[.!?]*$/i.exec(s);
+  const before = tail ? s.slice(0, tail.index).split(/[.!?]\s+/).pop() : '';
+  if (tail && !/\b(?:don'?t|do not|never|not|no|stop|won'?t)\b/i.test(before) && tail[1].split(/\s+/).length <= 4 && matchExact(tail[1])) return tail[1];
+  return s;
+}
+
 /** Returns { calls, say } for a recognised instant command, or null. */
 function match(text) {
+  return matchExact(commandPart(text));
+}
+
+function matchExact(text) {
   const t = clean(text);
   if (!t || t.length > 120) return null;
   for (const [re, build] of RULES) {
@@ -94,7 +115,8 @@ function match(text) {
  * A failed or refused call is reported plainly - it never falls back to guessing.
  */
 async function run(text, { tools, makeContext, signal, addr = 'sir', onStart, onLaunched }) {
-  const plan = match(text);
+  text = commandPart(text);
+  const plan = matchExact(text);
   if (!plan) return null;
   const ctx = makeContext(signal, null);
   ctx.userText = text;
@@ -138,4 +160,4 @@ function describeStats(s) {
   return parts.length ? parts.join(', ').replace(', and', ' and') + '.' : 'Sensors are not reporting anything useful just now.';
 }
 
-module.exports = { match, run, clean };
+module.exports = { match, run, clean, commandPart };

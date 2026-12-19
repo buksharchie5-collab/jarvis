@@ -3,6 +3,7 @@ import io
 import os
 import re
 import sys
+import threading
 import wave
 
 import numpy as np
@@ -81,6 +82,7 @@ def dedupe(text):
 
 class STT:
     def __init__(self):
+        self._lock = threading.Lock()   # partial and final transcriptions take turns on the GPU
         self.engine = "local"
         self.model_name = "small.en"
         self.device_pref = "auto"
@@ -123,10 +125,12 @@ class STT:
             self.device = "cpu"
         rpc.emit("status", {"stt": f"faster-whisper {self.model_name} on {self.device}"})
 
-    def transcribe(self, audio_int16: np.ndarray) -> str:
+    def transcribe(self, audio_int16: np.ndarray, quick: bool = False) -> str:
         if audio_int16.size < 16000 * 0.3:
             return ""
         if self.engine == "groq":
+            if quick:
+                return ""   # no live partials over the network
             text = self._groq(audio_int16)
         else:
             self.load()
@@ -137,10 +141,11 @@ class STT:
                 audio = audio * (0.9 / peak)                # even out quiet / loud mics
             vocab = getattr(self, "vocab", [])
             gpu = str(self.device).startswith("cuda")
-            segments, _info = self.model.transcribe(
+            with self._lock:
+              segments, _info = self.model.transcribe(
                 audio,
                 language="en",
-                beam_size=3 if gpu else 1,
+                beam_size=1 if (quick or not gpu) else 3,
                 vad_filter=True,
                 vad_parameters={"min_silence_duration_ms": 300, "speech_pad_ms": 200},
                 condition_on_previous_text=False,
@@ -148,8 +153,8 @@ class STT:
                 initial_prompt="Jarvis, open Spotify. Play my liked songs. Switch to the YouTube tab. Set a timer. "
                 + (", ".join(vocab[:30]) + "." if vocab else ""),
                 hotwords=" ".join(["Jarvis"] + vocab[:40]) or None,
-            )
-            text = " ".join(s.text for s in segments)
+              )
+              text = " ".join(s.text for s in segments)
         text = dedupe(re.sub(r"\s+", " ", text).strip())
         if text.lower().strip(" .!?") in {h.strip(" .!?") for h in HALLUCINATIONS}:
             return ""
