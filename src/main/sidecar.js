@@ -8,6 +8,8 @@
 const { spawn } = require('child_process');
 const { EventEmitter } = require('events');
 const readline = require('readline');
+const fs = require('fs');
+const path = require('path');
 const { paths } = require('./paths');
 
 class Sidecar extends EventEmitter {
@@ -22,6 +24,17 @@ class Sidecar extends EventEmitter {
     this.stopping = false;
     this.lastConfig = null;
     this.info = {};
+  }
+
+  /** Voice engine messages and crashes go to logs/sidecar.log (kept small) so problems can be traced. */
+  _log(text) {
+    try {
+      if (!this.logFile) {
+        this.logFile = path.join(paths.logs(), 'sidecar.log');
+        try { if (fs.statSync(this.logFile).size > 2_000_000) fs.renameSync(this.logFile, this.logFile + '.old'); } catch { /* new file */ }
+      }
+      fs.appendFileSync(this.logFile, `${new Date().toISOString()} ${text}\n`);
+    } catch { /* logging must never break anything */ }
   }
 
   start() {
@@ -40,15 +53,17 @@ class Sidecar extends EventEmitter {
       return;
     }
     this._setStatus('starting', `${command} ${args.join(' ')}`);
+    this._log(`--- starting ${command}`);
 
     const rl = readline.createInterface({ input: this.proc.stdout });
     rl.on('line', (line) => this._onLine(line));
     this.proc.stderr.on('data', (d) => {
       const text = d.toString().trim();
-      if (text) console.log('[sidecar]', text);
+      if (text) { console.log('[sidecar]', text); this._log(text); }
     });
     this.proc.on('error', (err) => this._setStatus('error', err.message));
-    this.proc.on('exit', (code) => {
+    this.proc.on('exit', (code, signal) => {
+      this._log(`--- exited (code ${code}${signal ? ', ' + signal : ''})${this.stopping ? ' on purpose' : this.hardKilled ? ' (stopped by STOP)' : ''}`);
       this.proc = null;
       this.ready = false;
       for (const [, p] of this.pending) p.reject(new Error('Sidecar exited'));
@@ -76,7 +91,7 @@ class Sidecar extends EventEmitter {
   }
 
   _write(obj) {
-    if (!this.proc?.stdin?.writable) throw new Error('Sidecar is not running. Check the Python setup (see README > Troubleshooting).');
+    if (!this.proc?.stdin?.writable) throw new Error(this.stopping ? 'The voice engine is switched off.' : 'The voice engine is restarting - try again in a few seconds.');
     this.proc.stdin.write(JSON.stringify(obj) + '\n');
   }
 

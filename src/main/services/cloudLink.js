@@ -105,7 +105,10 @@ class CloudLink {
     for (const id of data.fired || []) {
       if (/^\d+$/.test(String(id))) { try { this.store.completeReminder(Number(id)); } catch { /* gone */ } }
     }
-    const fired = new Set((data.fired || []).map(String));
+    for (const id of data.cancelled || []) {
+      if (/^\d+$/.test(String(id))) { try { this.store.cancelReminder(Number(id)); } catch { /* gone */ } }
+    }
+    const fired = new Set([...(data.fired || []), ...(data.cancelled || [])].map(String));
     for (const r of data.added || []) {
       if (!r || !r.text || !Number.isFinite(r.at)) continue;
       if (fired.has(String(r.id))) continue; // already reminded you while the PC was off

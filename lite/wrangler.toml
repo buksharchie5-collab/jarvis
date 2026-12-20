@@ -8,4 +8,4 @@ crons = ["* * * * *"]
 
 [[kv_namespaces]]
 binding = "JARVIS"
-id = "REPLACE_WITH_KV_ID"
+id = "9d0fe1f29501405698e2c50b35694b5f"

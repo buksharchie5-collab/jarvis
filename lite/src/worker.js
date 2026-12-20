@@ -80,10 +80,10 @@ async function beat(request, env, url) {
   };
 
   // Hand back what happened while the PC was away.
-  const away_ = await get(env, 'away', { sent: [], fired: [], added: [], log: [], lastMorning: '' });
+  const away_ = await get(env, 'away', { sent: [], fired: [], added: [], cancelled: [], log: [], lastMorning: '' });
   const reply = { ok: true, ...away_ };
-  const hadNews = away_.sent.length || away_.fired.length || away_.added.length || away_.log.length || away_.lastMorning;
-  if (!state.offline && hadNews) await put(env, 'away', { sent: [], fired: [], added: [], log: [], lastMorning: '' });
+  const hadNews = away_.sent.length || away_.fired.length || away_.added.length || (away_.cancelled || []).length || away_.log.length || away_.lastMorning;
+  if (!state.offline && hadNews) await put(env, 'away', { sent: [], fired: [], added: [], cancelled: [], log: [], lastMorning: '' });
   // The PC's own "already sent" list stops this service repeating a heads-up.
   state.sent = (Array.isArray(body.sent) ? body.sent : []).slice(-300);
   if (body.morning && body.morning.last) state.morning.last = body.morning.last;
@@ -124,7 +124,7 @@ export async function tick(env, now) {
   let changed = false;
   if (!state.hookSet) { await setHook(env, state); changed = true; }
 
-  const awayLog = await get(env, 'away', { sent: [], fired: [], added: [], log: [], lastMorning: '' });
+  const awayLog = await get(env, 'away', { sent: [], fired: [], added: [], cancelled: [], log: [], lastMorning: '' });
   const sent = new Set([...(state.sent || []), ...awayLog.sent]);
   const out = [];
   const addr = state.address || 'sir';
@@ -148,7 +148,7 @@ export async function tick(env, now) {
   }
 
   // 2. Reminders and timers.
-  const fired = new Set(awayLog.fired.map(String));
+  const fired = new Set([...awayLog.fired, ...(awayLog.cancelled || [])].map(String));
   for (const r of [...state.reminders, ...awayLog.added]) {
     const id = String(r.id);
     if (fired.has(id) || r.at > now || now - r.at > REMINDER_LATE_MS) continue;
@@ -198,7 +198,7 @@ export async function answer(env, state, text, now) {
   const say = (t) => tg(state, 'sendMessage', { chat_id: state.chatId, text: String(t).slice(0, 4000) });
   const addr = state.address || 'sir';
   const cmd = text.replace(/^\/\w+\s*/, '').trim() || text;
-  const awayLog = await get(env, 'away', { sent: [], fired: [], added: [], log: [], lastMorning: '' });
+  const awayLog = await get(env, 'away', { sent: [], fired: [], added: [], cancelled: [], log: [], lastMorning: '' });
   awayLog.log.push({ at: now, text: cmd.slice(0, 200) });
   awayLog.log = awayLog.log.slice(-30);
 
@@ -224,8 +224,12 @@ function todaySummary(state, now) {
 }
 
 const TOOLS = [
-  { type: 'function', function: { name: 'add_reminder', description: 'Remind the user at a time. Use local time.', parameters: { type: 'object', properties: { text: { type: 'string', description: 'What to remind them of' }, when: { type: 'string', description: 'Local date and time, YYYY-MM-DDTHH:MM' } }, required: ['text', 'when'] } } },
+  { type: 'function', function: { name: 'add_reminder', description: 'Remind the user at a time. Only call this when the user has said BOTH what to be reminded of and when; otherwise ask them instead of calling it.', parameters: { type: 'object', properties: { text: { type: 'string', description: "What to remind them of, in the user's words (e.g. 'call Mum')" }, when: { type: 'string', description: 'Local date and time, YYYY-MM-DDTHH:MM' } }, required: ['text', 'when'] } } },
+  { type: 'function', function: { name: 'cancel_reminder', description: 'Cancel an upcoming reminder when the user asks (e.g. "don\'t remind me", "cancel that reminder"). Use the text of one of the listed reminders, or "last" for the most recent one.', parameters: { type: 'object', properties: { which: { type: 'string' } }, required: ['which'] } } },
 ];
+
+// A reminder must be something to do, not the assistant's own question back.
+const badReminderText = (t) => !t || t.length < 2 || /\?\s*$/.test(t) || /\bwhat would you like|remind you (of|about)\b|^(something|a reminder|reminder)$/i.test(t);
 
 async function chat(env, state, text, now, awayLog) {
   const hist = await get(env, 'hist', []);
@@ -238,6 +242,7 @@ async function chat(env, state, text, now, awayLog) {
     `You can: chat, answer questions from your own knowledge, read their calendar below, and set reminders with add_reminder.`,
     `Local time now: ${local} (${state.tz}).`,
     `Calendar for the next 7 days:\n${upcoming}`,
+    `Upcoming reminders:\n${[...state.reminders, ...awayLog.added].filter((r) => r.at >= now && !(awayLog.cancelled || []).includes(String(r.id))).slice(0, 15).map((r) => `- ${r.text} (${hhmm(r.at, state.tz)})`).join('\n') || '(none)'}`,
     `Never repeat passwords, codes or keys.`,
   ].join('\n');
   const messages = [{ role: 'system', content: system }, ...hist.slice(-8), { role: 'user', content: text }];
@@ -251,11 +256,25 @@ async function chat(env, state, text, now, awayLog) {
         let result;
         try {
           const args = JSON.parse(call.function.arguments || '{}');
-          const at = parseLocal(args.when, state.tz);
-          if (!args.text || !at) throw new Error('need text and a valid time');
-          if (at < now - 60000) throw new Error('that time has already passed');
-          awayLog.added.push({ id: `lite-${now}-${awayLog.added.length}`, text: String(args.text).slice(0, 200), at, kind: 'reminder' });
-          result = { ok: true, at: hhmm(at, state.tz) };
+          if (call.function.name === 'cancel_reminder') {
+            awayLog.cancelled = awayLog.cancelled || [];
+            const live = [...state.reminders, ...awayLog.added].filter((r) => r.at >= now - 60000 && !awayLog.cancelled.includes(String(r.id)));
+            const w = String(args.which || '').toLowerCase().trim();
+            const pick = w === 'last' || !w ? live.filter((r) => String(r.id).startsWith('lite-')).pop() || live.sort((a, b) => b.at - a.at)[0]
+              : live.find((r) => r.text.toLowerCase().includes(w) || w.includes(r.text.toLowerCase()));
+            if (!pick) throw new Error('no matching upcoming reminder');
+            awayLog.cancelled.push(String(pick.id));
+            awayLog.added = awayLog.added.filter((r) => r.id !== pick.id);
+            result = { ok: true, cancelled: pick.text };
+          } else {
+            const at = parseLocal(args.when, state.tz);
+            const what = String(args.text || '').trim();
+            if (badReminderText(what)) throw new Error('ask the user what to remind them of first');
+            if (!at) throw new Error('ask the user when');
+            if (at < now - 60000) throw new Error('that time has already passed');
+            awayLog.added.push({ id: `lite-${now}-${awayLog.added.length}`, text: what.slice(0, 200), at, kind: 'reminder' });
+            result = { ok: true, at: hhmm(at, state.tz) };
+          }
         } catch (err) { result = { ok: false, error: err.message }; }
         messages.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) });
       }
